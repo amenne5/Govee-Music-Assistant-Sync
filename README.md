@@ -1,0 +1,69 @@
+# Govee Lights Sync
+
+A Music Assistant plugin that makes your [Govee](https://www.govee.com/) lights move with the music,
+inspired by the [Hue Lights Sync](https://www.music-assistant.io/plugins/hue-entertainment/) plugin which does the
+same for Hue. It talks to the lights over the Govee **LAN API**, so nothing goes through the cloud.
+
+**Status: experimental.** Tested on one model, the H61C5. See [tested devices](docs/tested-devices.md).
+
+## How it works
+
+Each Govee light shows up in Music Assistant as a virtual light player. Join it to a Sendspin player
+or group and the light follows the music: a slow glow that breathes with the loudness, a punch on
+every kick, a ripple that travels out from the middle, sparkles on the highs. The effects are built
+for this plugin; see [how the effects work](docs/effects.md).
+
+## Setup
+
+1. In the Govee Home app, open each light's settings and turn on **LAN Control**.
+2. Install the plugin (see [install](docs/install.md)) and add it under Settings, Plugins.
+3. Join a Govee light player to a playing Sendspin player or group.
+
+## Settings
+
+Everyday settings:
+
+| Setting | What it does |
+|---|---|
+| Lights | Which lights to use. Empty means every light that is found. |
+| Style | Smooth, Ambient, Spectrum, Energetic, Party, Kick, Flashing (calm to wild). |
+| Intensity | 1 gentle to 10 dramatic. Never raises the flash rate above the flash limit. |
+| Brightness | Overall brightness. |
+| Colors | Album art, Warm, Cool, Rainbow, or Custom (then pick your own colors). |
+| Limit flashing | On by default. At most three full flashes a second, and the strip never goes fully dark. |
+
+Advanced settings: Layout across the strip (along the strip, all segments together, repeating
+pattern), Light latency, Update rate, Reverse direction, and a **Test lights** button that shows a
+short pattern so you can check the order of the segments.
+
+Kick and Flashing flash strongly. Some styles can trigger seizures in people with photosensitive
+epilepsy, so leave Limit flashing on if anyone nearby may be sensitive.
+
+## Known limits
+
+- One model is tested. Other models are driven as one color until someone confirms their segments.
+- Segment streaming is an unofficial Govee mode, not part of the documented LAN API.
+- Port 4002 is fixed by Govee, so another LAN integration on the same host can compete for replies.
+- Updates reach a light about 250 to 385 ms after they are sent, so Light latency defaults to 300 ms.
+
+## Development
+
+```
+pip install -e '.[dev]'
+pytest
+```
+
+The effects engine, the LAN client and the settings have no Music Assistant dependency and are
+tested on their own. `provider.py`, `bridge.py` and `entries.py` need a Music Assistant server.
+
+```
+govee_lights_sync/
+  effects/    the effects engine: signals, layers, styles, colors, flash limiter
+  lan/        Govee LAN protocol messages and the async client
+  bridge.py   Sendspin glue: features in, frames out
+  provider.py, entries.py, config.py, targets.py, devices.py, testpattern.py
+```
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

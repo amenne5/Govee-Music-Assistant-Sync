@@ -1,0 +1,156 @@
+"""Light targets: one Govee light, driven over the LAN API."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from typing import Any, Protocol
+
+from .devices import is_tested, segments_for
+from .lan import GoveeDevice, GoveeLanClient
+from .testpattern import pattern
+
+LOGGER = logging.getLogger(__name__)
+
+RGB8 = tuple[int, int, int]
+
+# The light drops out of segment streaming when left alone, so the mode is re-sent now and then.
+_SEGMENT_MODE_REFRESH_S = 10.0
+_SETTLE_S = 0.25
+# Any RGB color; sent to leave color temperature (white) mode, where segment frames do nothing.
+_RGB_PRIME: RGB8 = (0, 0, 24)
+
+
+class TargetUnavailableError(Exception):
+    """The target can not stream now, and retrying right away will not change that."""
+
+
+class LightTarget(Protocol):
+    """Where a player streams its frames to."""
+
+    client_id: str
+    name: str
+    product_name: str
+    segments: int
+
+    @property
+    def is_streaming(self) -> bool:
+        """Return True while frames reach the light."""
+
+    async def start(self) -> None:
+        """Take over the light."""
+
+    def send(self, frame: list[RGB8]) -> None:
+        """Queue one color per segment (8-bit); never raises."""
+
+    async def aclose(self) -> None:
+        """Give the light back the way it was; never raises and safe to call repeatedly."""
+
+
+class GoveeLanTarget:
+    """A single Govee light that is controlled over the LAN API."""
+
+    def __init__(self, client: GoveeLanClient, device: GoveeDevice) -> None:
+        """Initialize the target (no network I/O until :meth:`start`)."""
+        self._client = client
+        self._device = device
+        self._streaming = False
+        self._previous: dict[str, Any] | None = None
+        self._frame: list[RGB8] = []
+        self._mode_sent = 0.0
+        self.segments = segments_for(device.sku)
+        self.client_id = f"govee-{device.device_id.replace(':', '').lower() or device.ip}"
+        self.name = f"{device.sku or 'Govee'} ({device.ip})"
+        self.product_name = device.sku or "Govee light"
+        if device.sku and not is_tested(device.sku):
+            LOGGER.info(
+                "%s has not been tested with this plugin; it is driven as one color. "
+                "Please report how it goes.",
+                device.sku,
+            )
+
+    @property
+    def device(self) -> GoveeDevice:
+        """Return the light's identity."""
+        return self._device
+
+    @property
+    def is_streaming(self) -> bool:
+        """Return True while the light is being driven."""
+        return self._streaming
+
+    async def start(self) -> None:
+        """Remember the light's state so it can be restored, then take it over."""
+        self._previous = await self._client.query_status(self._device.ip)
+        await self._begin()
+
+    def send(self, frame: list[RGB8]) -> None:
+        """Send one color per segment (a single light takes the first)."""
+        if not self._streaming:
+            return
+        self._frame = frame
+        self._push(frame)
+
+    async def aclose(self) -> None:
+        """Stop driving the light and put it back as it was, when that is known."""
+        if not self._streaming:
+            return
+        self._streaming = False
+        await self._end()
+
+    async def run_test(self, step: float = 1.0) -> None:
+        """Show the test pattern, then restore the light. Does nothing while music is streaming."""
+        if self._streaming:
+            return
+        self._previous = await self._client.query_status(self._device.ip)
+        await self._begin()
+        try:
+            for seconds, frame in pattern(self.segments):
+                self._push(frame)
+                await asyncio.sleep(seconds * step)
+        finally:
+            self._streaming = False
+            await self._end()
+
+    # -- internals --
+
+    async def _begin(self) -> None:
+        # The light handles these one at a time and drops or reorders commands that arrive
+        # together, so space them out; segment mode last, or a later command can end it.
+        self._client.turn(self._device.ip, True)
+        await asyncio.sleep(_SETTLE_S)
+        # full brightness; the effects apply the user's brightness setting in the colors
+        self._client.set_brightness(self._device.ip, 100)
+        await asyncio.sleep(_SETTLE_S)
+        if self.segments > 1:
+            self._client.set_color(self._device.ip, *_RGB_PRIME)
+            await asyncio.sleep(_SETTLE_S)
+            self._enter_segment_mode()
+            await asyncio.sleep(_SETTLE_S)
+        self._streaming = True
+
+    async def _end(self) -> None:
+        """Leave segment mode, then put the light back as it was (on or off, color, brightness)."""
+        ip = self._device.ip
+        if self.segments > 1:
+            self._client.set_segment_mode(ip, False)
+            await asyncio.sleep(_SETTLE_S)
+        if self._previous is None:
+            return
+        # one at a time: the light drops commands that arrive together
+        for payload in self._client.restore_messages(self._previous):
+            self._client.send(ip, payload)
+            await asyncio.sleep(_SETTLE_S)
+
+    def _push(self, frame: list[RGB8]) -> None:
+        if self.segments == 1:
+            self._client.set_color(self._device.ip, *(frame[0] if frame else (0, 0, 0)))
+            return
+        if time.monotonic() - self._mode_sent > _SEGMENT_MODE_REFRESH_S:
+            self._enter_segment_mode()
+        self._client.set_segments(self._device.ip, frame)
+
+    def _enter_segment_mode(self) -> None:
+        self._client.set_segment_mode(self._device.ip, True)
+        self._mode_sent = time.monotonic()

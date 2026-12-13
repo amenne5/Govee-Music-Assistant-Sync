@@ -1,0 +1,94 @@
+"""Tests for the Govee light target against a fake UDP device."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+
+from govee_lights_sync import lan
+from govee_lights_sync.targets import GoveeLanTarget
+
+
+def _frame(message: dict) -> bytes:
+    return base64.b64decode(message["data"]["pt"])
+
+
+async def test_single_color_target_streams_and_restores(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
+    assert target.client_id == "govee-aabbcc"
+    assert target.segments == 1
+
+    target.send([(1, 2, 3)])  # ignored before start
+    await target.start()
+    target.send([(10, 20, 30)])
+    await asyncio.sleep(0.15)
+    cmds = [m["cmd"] for m in device.received]
+    assert cmds[:3] == ["devStatus", "turn", "brightness"]
+    sent = [m["data"]["color"] for m in device.received if m["cmd"] == "colorwc"]
+    assert sent[0] == {"r": 10, "g": 20, "b": 30}
+
+    await target.aclose()
+    await target.aclose()  # safe to repeat
+    assert not target.is_streaming
+
+
+async def test_segmented_target(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
+    assert target.segments == 15
+
+    await target.start()
+    await asyncio.sleep(0.1)
+    target.send([(i, 0, 0) for i in range(15)])
+    await asyncio.sleep(0.15)
+    await target.aclose()
+    await asyncio.sleep(0.1)
+
+    cmds = [m["cmd"] for m in device.received]
+    assert cmds.index("colorwc") < cmds.index("razer")  # color mode first, or frames are ignored
+    frames = [_frame(m) for m in device.received if m["cmd"] == "razer"]
+    assert [f[3] for f in frames] == [0xB1, 0xB0, 0xB1]  # enter, one frame, leave
+    assert frames[1][5] == 15
+    assert list(frames[1][6:-1:3]) == list(range(15))
+    assert frames[2][4] == 0
+
+
+async def test_test_lights_pattern_shows_and_restores(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
+    client.set_min_interval(0.0)
+    await target.run_test(step=0.02)
+    await asyncio.sleep(0.2)
+    assert not target.is_streaming
+    frames = [_frame(m) for m in device.received if m["cmd"] == "razer"]
+    assert frames[0][3] == 0xB1 and frames[0][4] == 1  # entered segment mode
+    assert frames[-1][3] == 0xB1 and frames[-1][4] == 0  # and left it
+    assert sum(1 for f in frames if f[3] == 0xB0) > 15  # the dot walked along the strip
+
+
+async def test_test_lights_skips_a_streaming_light(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
+    await target.start()
+    before = len(device.received)
+    await target.run_test(step=0.0)
+    assert len(device.received) == before
+    await target.aclose()
+
+
+async def test_light_goes_back_to_what_it_was_doing(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
+    await target.start()  # the fake device reports: on, brightness 50
+    target._previous = {  # noqa: SLF001
+        "onOff": 0,
+        "brightness": 30,
+        "color": {"r": 9, "g": 8, "b": 7},
+        "colorTemInKelvin": 0,
+    }
+    device.received.clear()
+    await target.aclose()
+    assert [m["cmd"] for m in device.received] == ["colorwc", "brightness", "turn"]
+    assert device.received[0]["data"]["color"] == {"r": 9, "g": 8, "b": 7}
+    assert device.received[-1]["data"]["value"] == 0  # it was off before the music

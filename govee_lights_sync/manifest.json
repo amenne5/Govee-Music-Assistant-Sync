@@ -1,0 +1,15 @@
+{
+  "type": "plugin",
+  "stage": "experimental",
+  "domain": "govee_lights_sync",
+  "name": "Govee Lights Sync",
+  "description": "Sync Govee lights to music over the Govee LAN API.",
+  "codeowners": ["@yoitsjudah5"],
+  "provides": ["visualizer"],
+  "depends_on": "sendspin",
+  "requirements": [],
+  "documentation": "https://music-assistant.io/plugins/govee-lights-sync/",
+  "multi_instance": true,
+  "builtin": false,
+  "icon": "lightbulb-group"
+}

@@ -1,0 +1,130 @@
+"""
+Govee Lights Sync provider for Music Assistant.
+
+Finds Govee lights on the LAN and creates a virtual Sendspin light player for each. When music plays
+to a player, its light reacts.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+from music_assistant.models.plugin import PluginProvider
+from music_assistant_models.config_entries import ConfigActionResult
+
+from . import config as conf
+from .bridge import GoveeBridgeManager
+from .entries import build
+from .lan import GoveeDevice, GoveeLanClient
+from .targets import GoveeLanTarget
+
+if TYPE_CHECKING:
+    from music_assistant.mass import MusicAssistant
+    from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
+    from music_assistant_models.enums import ProviderFeature
+    from music_assistant_models.provider import ProviderManifest
+
+LOGGER = logging.getLogger(__name__)
+
+
+class GoveeLightsSyncProvider(PluginProvider):
+    """Provider that syncs Govee lights to music via Sendspin."""
+
+    def __init__(
+        self,
+        mass: MusicAssistant,
+        manifest: ProviderManifest,
+        config: ProviderConfig,
+        supported_features: set[ProviderFeature],
+    ) -> None:
+        """Initialize the provider."""
+        super().__init__(mass, manifest, config, supported_features)
+        self._client: GoveeLanClient | None = None
+        self._bridge_manager: GoveeBridgeManager | None = None
+        self._devices: list[GoveeDevice] = []
+        self._targets: list[GoveeLanTarget] = []
+
+    @property
+    def settings(self) -> conf.Settings:
+        """Return the current settings."""
+        return conf.read(self.config.get_value)
+
+    async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
+        """Return the settings screen, with the lights found so far as the choices for Lights."""
+        return build(self._devices, self.config.get_value)
+
+    async def loaded_in_mass(self) -> None:
+        """Find the lights and set up a light player for each."""
+        settings = self.settings
+        self._client = GoveeLanClient(settings.interval_ms / 1000)
+        manager = self._bridge_manager = GoveeBridgeManager(self)
+        try:
+            await self._client.start()
+            self._devices = await self._client.discover(timeout=2.0)
+        except OSError as err:
+            self.logger.error("Cannot open the Govee LAN socket (port 4002 in use?): %s", err)
+            self.available = False
+            return
+        if self._bridge_manager is not manager:
+            return  # unloaded while the scan was running
+        chosen = [d for d in self._devices if not settings.lights or d.ip in settings.lights]
+        # a chosen IP that did not answer the scan is still used, by IP alone
+        known = {d.ip for d in self._devices}
+        for ip in settings.lights:
+            if ip in known:
+                continue
+            # not in the multicast scan: ask it directly so we still learn its model
+            device = await self._client.identify(ip)
+            if device is None:
+                self.logger.warning(
+                    "Govee light %s did not say which model it is; driving it as one color", ip
+                )
+                device = GoveeDevice(ip, "", "")
+            chosen.append(device)
+        if not chosen:
+            self.logger.warning(
+                "No Govee lights found. Enable LAN control per light in the Govee Home app."
+            )
+        else:
+            self.logger.info("Govee lights: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in chosen))
+        self._targets = [GoveeLanTarget(self._client, device) for device in chosen]
+        await manager.setup_bridges(self._targets)
+        self.available = True
+
+    async def handle_config_action(self, action: str) -> ConfigActionResult | None:
+        """Run the "Test lights" button: the test pattern on every light not playing music."""
+        if action != conf.CONF_TEST_LIGHTS:
+            await super().handle_config_action(action)  # raises for an unknown action
+        idle = [target for target in self._targets if not target.is_streaming]
+        if not idle:
+            return ConfigActionResult(
+                message="No light is free to test. Pause the music and try again."
+                if self._targets
+                else "No Govee lights found."
+            )
+        for target in idle:
+            await target.run_test()
+        return None
+
+    async def unload(self, is_removed: bool = False) -> None:
+        """Handle unload/close of the provider."""
+        if self._bridge_manager:
+            await self._bridge_manager.stop_all()
+            self._bridge_manager = None
+        if self._client:
+            await self._client.close()
+            self._client = None
+        self._targets = []
+
+    async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
+        """Apply setting changes in place where possible; anything else reloads."""
+        live = {f"values/{key}" for key in conf.LIVE_KEYS}
+        if changed_keys and changed_keys <= live and self._bridge_manager:
+            self.config = config
+            settings = self.settings
+            self._bridge_manager.apply_settings(settings)
+            if self._client:
+                self._client.set_min_interval(settings.interval_ms / 1000)
+            return
+        await super().update_config(config, changed_keys)
