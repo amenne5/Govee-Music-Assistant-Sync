@@ -19,6 +19,12 @@ for this plugin; see [how the effects work](docs/effects.md).
 2. Install the plugin (see [install](docs/install.md)) and add it under Settings, Plugins.
 3. Join a Govee light player to a playing Sendspin player or group.
 
+## More
+
+- [Install guide](docs/install.md), including Docker Compose and network notes
+- [Changelog](CHANGELOG.md), [releasing](docs/releasing.md), [submitting upstream](docs/upstream.md)
+- Own a different model? Send a [device report](../../issues/new?template=device_report.yml).
+
 ## Settings
 
 Everyday settings:

@@ -1,0 +1,59 @@
+name: Device report
+description: Tell us how your Govee model behaves with the plugin.
+title: "Device report: <model>"
+labels: [device-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Only the H61C5 is confirmed so far, so every report helps.
+        Turn on **LAN Control** for the light in the Govee Home app first.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The SKU on the box or in the Govee app, for example H61C5.
+    validations:
+      required: true
+  - type: dropdown
+    id: discovered
+    attributes:
+      label: Does the light show up as a player in Music Assistant?
+      options: ["Yes", "No", "Only sometimes"]
+    validations:
+      required: true
+  - type: input
+    id: segments
+    attributes:
+      label: Segment count
+      description: How many separately colored parts the light has, if you know.
+  - type: dropdown
+    id: segment_mode
+    attributes:
+      label: Does per-segment color work?
+      description: Use the Test lights button in the advanced settings. The dot should sweep along the light.
+      options: ["Yes, in the right order", "Yes, but the order is wrong", "No, the whole light changes together", "Not tested"]
+    validations:
+      required: true
+  - type: input
+    id: update_rate
+    attributes:
+      label: Fastest update rate that looks smooth
+      description: The Update rate setting, in milliseconds, and what you saw at faster rates.
+  - type: input
+    id: latency
+    attributes:
+      label: Light latency that matched the music
+      description: The Light latency value, in milliseconds, where the lights lined up with the sound.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Music Assistant version, plugin version, and how you run Music Assistant (Docker, Home Assistant add-on, other).
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What worked, what did not, and any log lines from Music Assistant that mention govee_lights_sync.

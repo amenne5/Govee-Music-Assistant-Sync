@@ -1,10 +1,19 @@
 [project]
 name = "govee-lights-sync"
-version = "0.0.1"
+version = "0.1.0"
 requires-python = ">=3.12"
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio"]
+dev = ["pytest", "pytest-asyncio", "ruff"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# Music Assistant's own ruff rules are stricter; the noqa comments in the code are for those.
+select = ["E", "F"]
+ignore = ["E501", "E402"]
