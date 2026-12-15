@@ -61,13 +61,31 @@ case "${1:-install}" in
     ;;
   watch)
     [ -d "$SRC/.git" ] || fetch
+    log() { echo "$(date '+%F %T') $*"; }
+    fixes=()   # epoch seconds of recent reinstalls
     while true; do
-      C=$(container)
-      if [ -n "$C" ] && ! installed; then
-        sleep 20   # let the app finish starting
-        copy_in && docker restart "$C" >/dev/null
-      fi
       sleep 30
+      C=$(container); [ -n "$C" ] || continue
+      # Leave a freshly started container alone while it boots.
+      started=$(date -d "$(docker inspect -f '{{.State.StartedAt}}' "$C")" +%s 2>/dev/null) || continue
+      [ $(( $(date +%s) - started )) -ge 90 ] || continue
+      installed && continue
+      # Missing: confirm once more, so one odd read cannot trigger a restart.
+      sleep 15
+      installed && continue
+      # At most 3 reinstalls an hour, so a real problem cannot become a restart loop.
+      now=$(date +%s); keep=()
+      for t in "${fixes[@]:-}"; do [ -n "$t" ] && [ $((now - t)) -lt 3600 ] && keep+=("$t"); done
+      fixes=("${keep[@]:-}")
+      if [ "${#keep[@]}" -ge 3 ]; then log "plugin still missing after 3 reinstalls this hour; waiting"; sleep 600; continue; fi
+      log "plugin missing, reinstalling"
+      if copy_in; then
+        fixes+=("$now")
+        docker restart "$C" >/dev/null
+        log "reinstalled and restarted"
+      else
+        log "copy failed"
+      fi
     done
     ;;
   *) echo "usage: $0 install|watch"; exit 2 ;;
