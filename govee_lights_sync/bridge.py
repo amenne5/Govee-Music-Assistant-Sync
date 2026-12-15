@@ -115,6 +115,7 @@ class GoveeBridge:
         self._latency_us = 0
         self._tap: FollowTap | None = None
         self._beats_task: asyncio.Task[None] | None = None
+        self._palette_seen: object = None
         self._request: VisualizerStatePayload | None = None
 
     async def start(self) -> None:
@@ -299,6 +300,7 @@ class GoveeBridge:
             return None
         if item.streamdetails is None:
             return None  # not resolved yet; the next poll tries again
+        self._sync_palette()
         position = queue.elapsed_time + max(0.0, time.time() - queue.elapsed_time_last_updated)
         return Snapshot(key=f"{queue.queue_id}/{item.queue_item_id}", position_s=position, item=item)
 
@@ -325,27 +327,32 @@ class GoveeBridge:
             self._beats_task.cancel()
             self._beats_task = None
 
+    def _sync_palette(self) -> None:
+        """Use the followed speaker's cover colors; they arrive a moment after the track starts."""
+        player = self.mass.players.get_player(self._tap.player_id) if self._tap else None
+        palette = getattr(getattr(player, "current_media", None), "palette", None)
+        if palette is None or palette == self._palette_seen:
+            return
+        self._palette_seen = palette
+        self._engine.set_album_palette(
+            {
+                name: tuple(value)
+                for name in (
+                    "background_dark",
+                    "background_light",
+                    "primary",
+                    "accent",
+                    "on_dark",
+                    "on_light",
+                )
+                if (value := getattr(palette, name, None)) is not None
+            }
+        )
+
     def _on_follow_track(self, snap: Snapshot, origin_us: int) -> None:
         """A new track (or a re-sync) is being followed: set its colors and beat schedule."""
         self._cancel_beats()
-        player = self.mass.players.get_player(self._tap.player_id) if self._tap else None
-        media = getattr(player, "current_media", None)
-        palette = getattr(media, "palette", None)
-        if palette is not None:
-            self._engine.set_album_palette(
-                {
-                    name: (tuple(value) if value is not None else None)
-                    for name in (
-                        "background_dark",
-                        "background_light",
-                        "primary",
-                        "accent",
-                        "on_dark",
-                        "on_light",
-                    )
-                    if (value := getattr(palette, name, None)) is not None
-                }
-            )
+        self._sync_palette()
         self._beats_task = self.mass.create_task(self._load_beats(snap.item, origin_us))
 
     async def _load_beats(self, item: QueueItem, origin_us: int) -> None:
