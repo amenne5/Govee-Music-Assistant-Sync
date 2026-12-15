@@ -176,7 +176,7 @@ class GoveeLanTarget:
                 for payload in self._client.restore_messages(self._previous):
                     self._client.send(ip, payload)
                     await asyncio.sleep(_SETTLE_S)
-        except Exception:  # noqa: BLE001 - giving the light back must never raise
+        except Exception:
             LOGGER.exception("Could not restore %s", self.name)
         self._restore_done = True
 

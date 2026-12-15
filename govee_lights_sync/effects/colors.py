@@ -82,7 +82,7 @@ def from_album(server_palette: Mapping[str, tuple[int, int, int] | None]) -> lis
 
 
 def _greys(server_palette: Mapping[str, tuple[int, int, int] | None]) -> list[RGB]:
-    """A cover with no colour at all gets whites, greys and blacks, as the cover itself looks."""
+    """Return whites, greys and blacks for a cover with no colour at all, as the cover looks."""
     greys: list[RGB] = []
     for key in _ROLES:
         value = server_palette.get(key)
@@ -107,6 +107,7 @@ class Palette:
         self._labs = [_to_oklab(c) for c in (colors or FALLBACK)]
 
     def __len__(self) -> int:
+        """Return the number of colours."""
         return len(self._labs)
 
     def at(self, position: float) -> RGB:

@@ -11,9 +11,10 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from music_assistant.models.plugin import PluginProvider
 from music_assistant_models.config_entries import ConfigActionResult
 from music_assistant_models.enums import PlayerType
+
+from music_assistant.models.plugin import PluginProvider
 
 from . import config as conf
 from .bridge import GoveeBridgeManager
@@ -22,10 +23,11 @@ from .lan import GoveeDevice, GoveeLanClient
 from .targets import GoveeLanTarget
 
 if TYPE_CHECKING:
-    from music_assistant.mass import MusicAssistant
     from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
     from music_assistant_models.enums import ProviderFeature
     from music_assistant_models.provider import ProviderManifest
+
+    from music_assistant.mass import MusicAssistant
 
 LOGGER = logging.getLogger(__name__)
 

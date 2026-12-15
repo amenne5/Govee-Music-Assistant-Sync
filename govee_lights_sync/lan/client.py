@@ -40,7 +40,7 @@ class _Endpoint(asyncio.DatagramProtocol):
         self._client = client
 
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-        self._client._on_datagram(data, addr)  # noqa: SLF001
+        self._client._on_datagram(data, addr)
 
 
 class GoveeLanClient:
@@ -83,7 +83,7 @@ class GoveeLanClient:
         except OSError:
             sock.close()
             raise
-        self._transport = transport  # type: ignore[assignment]
+        self._transport = transport
 
     async def close(self) -> None:
         """Close the socket and drop pending sends."""
@@ -99,7 +99,7 @@ class GoveeLanClient:
         """Send a scan request and collect replies for ``timeout`` seconds."""
         if self._transport is None:
             await self.start()
-        assert self._transport is not None  # noqa: S101
+        assert self._transport is not None
         async with self._receiving(self._discovery_target):
             self._transport.sendto(scan_message(), self._discovery_target)
             await asyncio.sleep(timeout)
@@ -109,7 +109,7 @@ class GoveeLanClient:
         """Ask one known address who it is (unicast scan); None when it never answers."""
         if self._transport is None:
             await self.start()
-        assert self._transport is not None  # noqa: S101
+        assert self._transport is not None
         target = (ip, self._discovery_target[1])
         async with self._receiving(target):
             for _ in range(retries):

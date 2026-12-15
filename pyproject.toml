@@ -8,8 +8,10 @@ dev = ["pytest", "pytest-asyncio", "ruff"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+testpaths = ["tests"]
 
 [tool.ruff]
+extend-exclude = ["upstream"]
 line-length = 120
 target-version = "py312"
 

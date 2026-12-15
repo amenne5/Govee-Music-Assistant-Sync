@@ -12,14 +12,14 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from . import colors
 from .flash import FlashLimiter
 from .layout import DEFAULT_LAYOUT, positions
 from .signals import Frame, SignalTracker
-from .styles import DEFAULT_STYLE, STYLES
+from .styles import DEFAULT_STYLE, STYLES, Style
 
 RGB8 = tuple[int, int, int]
 
@@ -75,7 +75,7 @@ class EffectEngine:
         self.segments = max(1, segments)
         self.signals = SignalTracker()
         self._limiter = FlashLimiter()
-        self._rng = random.Random(seed)
+        self._rng = random.Random(seed)  # noqa: S311  # visual variety, not security
         self._state = _State()
         self._server_palette: dict[str, tuple[int, int, int] | None] = {}
         self._palette_cache: colors.Palette | None = None
@@ -86,7 +86,7 @@ class EffectEngine:
     def configure(self, settings: EffectSettings) -> None:
         """Apply new settings; safe while playing."""
         if settings.style not in STYLES:
-            settings = EffectSettings(**{**_asdict(settings), "style": DEFAULT_STYLE})
+            settings = replace(settings, style=DEFAULT_STYLE)
         self.settings = settings
         self._palette_cache = None
 
@@ -125,7 +125,7 @@ class EffectEngine:
         # along a strip the ripple carries the hit, so the whole-strip punch is only its backdrop
         punch_share = 0.6 if spread and style.ripple > 0 else 1.0
         out: list[RGB8] = []
-        base = style.base[0] + (style.base[1] - style.base[0]) * min(1.0, frame_loudness(self.signals, frame))
+        base = style.base[0] + (style.base[1] - style.base[0]) * min(1.0, frame_loudness(frame))
         for i in range(n):
             x = spots[i]
             level = base * (0.85 + 0.15 * math.cos(x * math.tau + st.elapsed * 0.5))  # slow breathing sway
@@ -144,7 +144,7 @@ class EffectEngine:
             out.append(_to8(color, drive))
         return out
 
-    def _advance(self, frame: Frame, style, amp: float, now_s: float, spread: bool) -> None:  # noqa: ANN001
+    def _advance(self, frame: Frame, style: Style, amp: float, now_s: float, spread: bool) -> None:
         st, cfg = self._state, self.settings
         dt = frame.dt
         tau = PUNCH_TAU_S[0] + (PUNCH_TAU_S[1] - PUNCH_TAU_S[0]) * (cfg.intensity - 1) / 9
@@ -200,9 +200,9 @@ class EffectEngine:
         return self._palette_cache
 
 
-def frame_loudness(signals: SignalTracker, frame: Frame) -> float:
+def frame_loudness(frame: Frame) -> float:
     """Return the frame's loudness, shaped so quiet passages sit low and loud ones use the range."""
-    return max(0.0, min(1.0, frame.loudness)) ** 1.3
+    return float(max(0.0, min(1.0, frame.loudness)) ** 1.3)
 
 
 def _band_at(frame: Frame, x: float, spread: bool) -> float:
@@ -218,7 +218,7 @@ def _band_at(frame: Frame, x: float, spread: bool) -> float:
 
 
 def _ripple_profile(age: float, x: float, n: int) -> float:
-    """A soft pulse that moves out from the middle and fades."""
+    """Return a soft pulse that moves out from the middle and fades."""
     radius = RIPPLE_SPEED * age
     width = max(1.5 / max(1, n - 1), 0.07)
     fade = math.exp(-age / 0.6)
@@ -231,10 +231,6 @@ def _to8(color: colors.RGB, drive: float) -> RGB8:
         max(0, min(255, round(color[1] * drive * 255))),
         max(0, min(255, round(color[2] * drive * 255))),
     )
-
-
-def _asdict(settings: EffectSettings) -> dict[str, object]:
-    return {name: getattr(settings, name) for name in EffectSettings.__slots__}
 
 
 def settings_from(values: Iterable[tuple[str, object]]) -> EffectSettings:

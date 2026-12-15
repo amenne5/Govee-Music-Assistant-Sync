@@ -13,7 +13,8 @@ def _frame(message: dict) -> bytes:
     return base64.b64decode(message["data"]["pt"])
 
 
-async def test_single_color_target_streams_and_restores(setup) -> None:  # noqa: ANN001
+async def test_single_color_target_streams_and_restores(setup) -> None:
+    """Single color target streams and restores."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
     assert target.client_id == "govee-aabbcc"
@@ -33,7 +34,8 @@ async def test_single_color_target_streams_and_restores(setup) -> None:  # noqa:
     assert not target.is_streaming
 
 
-async def test_segmented_target(setup) -> None:  # noqa: ANN001
+async def test_segmented_target(setup) -> None:
+    """Segmented target."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
     assert target.segments == 15
@@ -54,7 +56,8 @@ async def test_segmented_target(setup) -> None:  # noqa: ANN001
     assert frames[2][4] == 0
 
 
-async def test_test_lights_pattern_shows_and_restores(setup) -> None:  # noqa: ANN001
+async def test_test_lights_pattern_shows_and_restores(setup) -> None:
+    """Test lights pattern shows and restores."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
     client.set_min_interval(0.0)
@@ -62,12 +65,15 @@ async def test_test_lights_pattern_shows_and_restores(setup) -> None:  # noqa: A
     await asyncio.sleep(0.2)
     assert not target.is_streaming
     frames = [_frame(m) for m in device.received if m["cmd"] == "razer"]
-    assert frames[0][3] == 0xB1 and frames[0][4] == 1  # entered segment mode
-    assert frames[-1][3] == 0xB1 and frames[-1][4] == 0  # and left it
+    assert frames[0][3] == 0xB1
+    assert frames[0][4] == 1  # entered segment mode
+    assert frames[-1][3] == 0xB1
+    assert frames[-1][4] == 0  # and left it
     assert sum(1 for f in frames if f[3] == 0xB0) > 15  # the dot walked along the strip
 
 
-async def test_test_lights_skips_a_streaming_light(setup) -> None:  # noqa: ANN001
+async def test_test_lights_skips_a_streaming_light(setup) -> None:
+    """Test lights skips a streaming light."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
     await target.start()
@@ -77,11 +83,12 @@ async def test_test_lights_skips_a_streaming_light(setup) -> None:  # noqa: ANN0
     await target.aclose()
 
 
-async def test_light_goes_back_to_what_it_was_doing(setup) -> None:  # noqa: ANN001
+async def test_light_goes_back_to_what_it_was_doing(setup) -> None:
+    """Light goes back to what it was doing."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
     await target.start()  # the fake device reports: on, brightness 50
-    target._previous = {  # noqa: SLF001
+    target._previous = {
         "onOff": 0,
         "brightness": 30,
         "color": {"r": 9, "g": 8, "b": 7},
@@ -94,7 +101,8 @@ async def test_light_goes_back_to_what_it_was_doing(setup) -> None:  # noqa: ANN
     assert device.received[-1]["data"]["value"] == 0  # it was off before the music
 
 
-async def test_a_start_cut_short_still_gives_the_light_back(setup) -> None:  # noqa: ANN001
+async def test_a_start_cut_short_still_gives_the_light_back(setup) -> None:
+    """A start cut short still gives the light back."""
     client, device = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
     task = asyncio.create_task(target.start())
@@ -104,34 +112,39 @@ async def test_a_start_cut_short_still_gives_the_light_back(setup) -> None:  # n
     device.received.clear()
     await target.aclose()
     cmds = [m["cmd"] for m in device.received]
-    assert "razer" in cmds and "brightness" in cmds  # left segment mode and restored
+    assert "razer" in cmds
+    assert "brightness" in cmds  # left segment mode and restored
 
 
-async def test_an_unfinished_restore_keeps_the_saved_state(setup) -> None:  # noqa: ANN001
-    client, device = setup
+async def test_an_unfinished_restore_keeps_the_saved_state(setup) -> None:
+    """An unfinished restore keeps the saved state."""
+    client, _ = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
     await target.start()
     saved = {"onOff": 0, "brightness": 30}
-    target._previous = saved  # noqa: SLF001
+    target._previous = saved
     closing = asyncio.create_task(target.aclose())
     await asyncio.sleep(0.05)
     closing.cancel()  # music came back during the restore
     await asyncio.gather(closing, return_exceptions=True)
     await target.start()
-    assert target._previous is saved  # noqa: SLF001 - not the half restored colors
+    assert target._previous is saved
     await target.aclose()
 
 
-async def test_music_waits_for_the_test_pattern(setup) -> None:  # noqa: ANN001
-    client, device = setup
+async def test_music_waits_for_the_test_pattern(setup) -> None:
+    """Music waits for the test pattern."""
+    client, _ = setup
     target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
     test = asyncio.create_task(target.run_test(step=0.02))
     await asyncio.sleep(0.05)
     await target.start()  # waits until the test has restored the light
-    assert test.done() and target.is_streaming
+    assert test.done()
+    assert target.is_streaming
     await target.aclose()
 
 
 def test_restore_ignores_a_bad_brightness() -> None:
+    """Restore ignores a bad brightness."""
     messages = lan.GoveeLanClient.restore_messages({"brightness": None, "onOff": 1})
     assert messages == []

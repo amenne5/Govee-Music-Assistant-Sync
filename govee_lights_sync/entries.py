@@ -253,7 +253,7 @@ def _entries(
 
 
 def _slot_entries() -> tuple[ConfigEntry, ...]:
-    """The custom presets: each has a name and its own style, intensity, brightness and colors."""
+    """Return the custom presets: each has a name and its own style, intensity, brightness and colors."""
     entries: list[ConfigEntry] = []
     for slot in SLOTS:
         shown = {"depends_on": CONF_PRESET, "depends_on_value": slot}

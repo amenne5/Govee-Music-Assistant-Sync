@@ -8,6 +8,7 @@ import pytest
 
 from govee_lights_sync.effects import STYLES, EffectEngine, EffectSettings
 from govee_lights_sync.effects import colors as palettes
+from govee_lights_sync.effects.colors import FALLBACK, from_album
 from govee_lights_sync.effects.flash import FlashLimiter
 from govee_lights_sync.effects.layout import positions
 
@@ -16,6 +17,7 @@ LOUD, QUIET = 60_000, 3_000
 
 
 def spectrum(kick: bool, highs: bool = False) -> list[int]:
+    """Return a quiet spectrum, with a kick and optionally highs."""
     bins = [QUIET] * 17
     if kick:
         bins[0:3] = [LOUD] * 3
@@ -26,7 +28,9 @@ def spectrum(kick: bool, highs: bool = False) -> list[int]:
     return bins
 
 
-def play(engine: EffectEngine, seconds: float, kick_every_s: float = 0.5, beats: bool = False):
+def play(
+    engine: EffectEngine, seconds: float, kick_every_s: float = 0.5, beats: bool = False
+) -> list[tuple[float, list[tuple[int, int, int]]]]:
     """Feed kicks and render at 30 Hz; return the frames as (time_s, colors)."""
     frames = []
     total_us = int(seconds * 1e6)
@@ -41,15 +45,18 @@ def play(engine: EffectEngine, seconds: float, kick_every_s: float = 0.5, beats:
 
 
 def brightness(color: tuple[int, int, int]) -> int:
+    """Return the brightness of a color."""
     return max(color)
 
 
-def settings(**kw) -> EffectSettings:  # noqa: ANN003
+def settings(**kw: object) -> EffectSettings:
+    """Return effect settings with the test defaults and the given overrides."""
     base = {"style": "energetic", "intensity": 5, "brightness": 100, "limit_flashing": False, "layout": "together"}
     return EffectSettings(**{**base, **kw})
 
 
 def test_every_style_renders_valid_colors() -> None:
+    """Every style renders valid colors."""
     for name in STYLES:
         engine = EffectEngine(15, seed=1)
         engine.configure(settings(style=name, layout="strip"))
@@ -59,6 +66,7 @@ def test_every_style_renders_valid_colors() -> None:
 
 
 def test_kick_is_much_brighter_than_the_gap_after_it() -> None:
+    """Kick is much brighter than the gap after it."""
     engine = EffectEngine(15, seed=1)
     engine.configure(settings(style="kick", layout="together"))
     frames = play(engine, 6.0, kick_every_s=1.0)
@@ -71,6 +79,7 @@ def test_kick_is_much_brighter_than_the_gap_after_it() -> None:
 
 
 def test_kick_tail_decays_over_a_few_frames() -> None:
+    """Kick tail decays over a few frames."""
     engine = EffectEngine(1, seed=1)
     engine.configure(settings(style="kick", layout="together"))
     frames = play(engine, 6.0, kick_every_s=1.0)
@@ -82,6 +91,7 @@ def test_kick_tail_decays_over_a_few_frames() -> None:
 
 
 def test_limit_flashing_softens_a_fast_kick() -> None:
+    """Limit flashing softens a fast kick."""
     fast = 1 / 6  # 6 kicks a second
     free = EffectEngine(1, seed=1)
     free.configure(settings(style="kick", limit_flashing=False))
@@ -96,6 +106,7 @@ def test_limit_flashing_softens_a_fast_kick() -> None:
 
 
 def test_flash_limiter_allows_three_per_second() -> None:
+    """Flash limiter allows three per second."""
     limiter = FlashLimiter()
     scales = [limiter.scale(i * 0.1, 1.0) for i in range(8)]
     assert scales[:3] == [1.0, 1.0, 1.0]
@@ -105,6 +116,7 @@ def test_flash_limiter_allows_three_per_second() -> None:
 
 
 def test_together_layout_is_uniform_and_strip_layout_is_not() -> None:
+    """Together layout is uniform and strip layout is not."""
     together = EffectEngine(15, seed=1)
     together.configure(settings(style="spectrum", layout="together"))
     strip = EffectEngine(15, seed=1)
@@ -116,12 +128,14 @@ def test_together_layout_is_uniform_and_strip_layout_is_not() -> None:
 
 
 def test_reverse_mirrors_the_strip() -> None:
+    """Reverse mirrors the strip."""
     assert positions("strip", 5, True) == positions("strip", 5, False)[::-1]
     assert positions("repeat", 10, False)[:5] == positions("repeat", 10, False)[5:]
     assert set(positions("together", 4, False)) == {0.5}
 
 
 def test_ripple_travels_out_from_the_middle() -> None:
+    """Ripple travels out from the middle."""
     engine = EffectEngine(15, seed=1)
     engine.configure(settings(style="energetic", layout="strip", limit_flashing=False))
     for t in range(0, 2_000_000, 33_000):  # warm up past the fade-in, in silence
@@ -140,6 +154,7 @@ def test_ripple_travels_out_from_the_middle() -> None:
 
 
 def test_album_palette_keeps_greys_only_without_colors() -> None:
+    """Album palette keeps greys only without colors."""
     grey = {"primary": (128, 128, 128), "accent": (20, 20, 20), "background_light": (240, 240, 240)}
     assert len(palettes.from_album(grey)) == 3  # no color on the cover: it stays grey
     assert palettes.from_album({}) == list(palettes.FALLBACK)
@@ -152,22 +167,27 @@ def test_album_palette_keeps_greys_only_without_colors() -> None:
 
 
 def test_custom_palette_is_used() -> None:
+    """Custom palette is used."""
     engine = EffectEngine(1, seed=1)
     engine.configure(settings(style="kick", palette="custom", custom_colors=("red",)))
     frames = play(engine, 5.0, kick_every_s=1.0)
     bright = max((f[0] for t, f in frames if t > 3), key=brightness)
-    assert bright[0] > bright[1] * 2 and bright[0] > bright[2] * 2
+    assert bright[0] > bright[1] * 2
+    assert bright[0] > bright[2] * 2
 
 
 def test_oklab_mixing_does_not_go_grey() -> None:
+    """Oklab mixing does not go grey."""
     red_blue = palettes.Palette([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)])
     mid = red_blue.at(0.5)
     hue, sat, val = colorsys.rgb_to_hsv(*mid)
-    assert sat > 0.4 and val > 0.5  # stays a lit colour, not a dark or grey blend
+    assert sat > 0.4
+    assert val > 0.5  # stays a lit colour, not a dark or grey blend
     assert 0.7 < hue < 0.95  # purple, between blue and red
 
 
 def test_start_fades_in() -> None:
+    """Start fades in."""
     engine = EffectEngine(1, seed=1)
     engine.configure(settings(style="smooth", brightness=100))
     engine.signals.push_spectrum([LOUD] * 17, 0)
@@ -179,6 +199,7 @@ def test_start_fades_in() -> None:
 
 
 def test_intensity_scales_the_punch() -> None:
+    """Intensity scales the punch."""
     soft = EffectEngine(1, seed=1)
     soft.configure(settings(style="energetic", intensity=1))
     hard = EffectEngine(1, seed=1)
@@ -190,14 +211,14 @@ def test_intensity_scales_the_punch() -> None:
 
 @pytest.mark.parametrize("segments", [1, 2, 15])
 def test_any_segment_count_works(segments: int) -> None:
+    """Any segment count works."""
     engine = EffectEngine(segments, seed=1)
     engine.configure(settings(layout="strip"))
     assert all(len(f) == segments for _, f in play(engine, 2.0))
 
 
 def test_pale_cover_keeps_its_few_real_colors() -> None:
-    from govee_lights_sync.effects.colors import from_album  # noqa: PLC0415
-
+    """Pale cover keeps its few real colors."""
     # mostly white and grey, with a faint blue and a faint red
     palette = from_album(
         {
@@ -214,8 +235,7 @@ def test_pale_cover_keeps_its_few_real_colors() -> None:
 
 
 def test_plain_grey_cover_stays_white_and_grey() -> None:
-    from govee_lights_sync.effects.colors import FALLBACK, from_album  # noqa: PLC0415
-
+    """Plain grey cover stays white and grey."""
     palette = from_album({"primary": (240, 240, 240), "accent": (150, 150, 150)})
     assert len(palette) == 2
     assert all(max(c) - min(c) < 0.01 for c in palette)

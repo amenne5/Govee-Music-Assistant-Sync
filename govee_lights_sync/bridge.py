@@ -27,16 +27,6 @@ from aiosendspin.models.visualizer import (
     VisualizerStatePayload,
 )
 from aiosendspin.server.roles.visualizer.features import VisualizerFeatureExtractor
-
-# The spectrum request model was renamed between aiosendspin releases; accept both.
-_SpectrumRequest = getattr(_viz, "VisualizerSpectrum", None) or _viz.ClientHelloVisualizerSpectrum
-from music_assistant.providers.sendspin.bridge_role import (
-    COLOR_BRIDGE_ROLE_ID,
-    VISUALIZER_BRIDGE_ROLE_ID,
-    BridgeColorRole,
-    BridgeVisualizerRole,
-)
-from music_assistant.helpers.colors import get_palette_for_url
 from music_assistant_models.enums import (
     ContentType,
     MediaType,
@@ -45,6 +35,14 @@ from music_assistant_models.enums import (
     ProviderType,
 )
 from music_assistant_models.media_items import AudioFormat
+
+from music_assistant.helpers.colors import get_palette_for_url
+from music_assistant.providers.sendspin.bridge_role import (
+    COLOR_BRIDGE_ROLE_ID,
+    VISUALIZER_BRIDGE_ROLE_ID,
+    BridgeColorRole,
+    BridgeVisualizerRole,
+)
 
 from .config import (
     SPECTRUM_BINS,
@@ -58,9 +56,8 @@ from .follow import CHANNELS, SAMPLE_RATE, FollowTap, Snapshot
 from .targets import TargetUnavailableError
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncGenerator, Sequence
 
-    from music_assistant_models.queue_item import QueueItem
     from aiosendspin.models.core import ServerStatePayload
     from aiosendspin.models.visualizer import BeatTiming
     from aiosendspin.server import (
@@ -69,10 +66,15 @@ if TYPE_CHECKING:
         SendspinServer,
     )
     from aiosendspin.server.roles.visualizer.features import ExtractedFrame
+    from music_assistant_models.queue_item import QueueItem
+
     from music_assistant.providers.sendspin.provider import SendspinProvider
 
     from .provider import GoveeLightsSyncProvider
     from .targets import LightTarget
+
+# The spectrum request model was renamed between aiosendspin releases; accept both.
+_SpectrumRequest = getattr(_viz, "VisualizerSpectrum", None) or _viz.ClientHelloVisualizerSpectrum
 
 LOGGER = logging.getLogger(__name__)
 
@@ -383,7 +385,7 @@ class GoveeBridge:
         self.logger.debug("Cover colors applied for '%s'", self.target.name)
 
     def _on_follow_track(self, snap: Snapshot, origin_us: int) -> None:
-        """A new track (or a re-sync) is being followed: set its colors and beat schedule."""
+        """Handle a new track (or a re-sync) being followed: set its colors and beat schedule."""
         self._cancel_beats()
         self._sync_palette()
         self._beats_task = self.mass.create_task(self._load_beats(snap.item, origin_us))
@@ -416,7 +418,7 @@ class GoveeBridge:
             await asyncio.sleep(3.0)
 
     def _on_follow_active(self, active: bool) -> None:
-        """The followed speaker started or stopped playing: bring the lights up or let go."""
+        """Handle the followed speaker starting or stopping: bring the lights up or let go."""
         if active:
             self._on_stream_start()
         else:
@@ -565,7 +567,7 @@ class GoveeBridgeManager:
             return provider.server_api
         return None
 
-    async def setup_bridges(self, targets: list[LightTarget]) -> None:
+    async def setup_bridges(self, targets: Sequence[LightTarget]) -> None:
         """Set up bridges for all light targets."""
         sendspin_server = self.sendspin_server
         if sendspin_server is None:
@@ -589,7 +591,7 @@ class GoveeBridgeManager:
             bridge = GoveeBridge(self.provider, target, sendspin_server)
             try:
                 await bridge.start()
-            except Exception:  # noqa: BLE001 - one failing bridge must not stop the others
+            except Exception:
                 self.logger.warning(
                     "Failed to start bridge for '%s'", target.name, exc_info=True
                 )

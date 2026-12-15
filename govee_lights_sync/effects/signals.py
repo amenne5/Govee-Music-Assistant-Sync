@@ -120,7 +120,7 @@ class SignalTracker:
         return Frame(dt, tuple(self._bands), self._loudness, tuple(hits), min(sparkles, 3))
 
     def _beat_mode(self, now_us: int) -> bool:
-        """True while the track has a beat schedule; hits then come from the beats, not the bass."""
+        """Return True while the track has a beat schedule; hits then come from the beats, not the bass."""
         if self._beats and self._beats[0][0] - now_us < _BEAT_MODE_US:
             return True
         return now_us - self._last_beat_us < _BEAT_MODE_US
