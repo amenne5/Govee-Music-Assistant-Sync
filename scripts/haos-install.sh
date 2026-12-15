@@ -5,11 +5,11 @@
 #   haos-install.sh install   copy the plugin into the app now and restart it
 #   haos-install.sh watch     keep checking, and put the plugin back after an app update or restart
 #
-# Set GOVEE_REF to install a branch or tag other than main. The watcher re-copies whatever the last
-# install fetched; it does not update the plugin by itself.
+# Installs the newest release (vX.Y.Z tag). Set GOVEE_REF to install another tag or a branch, such as
+# main. The watcher re-copies whatever the last install fetched; it does not update the plugin by itself.
 set -u
 REPO=https://github.com/amenne5/Govee-Music-Assistant-Sync.git
-REF=${GOVEE_REF:-main}
+REF=${GOVEE_REF:-}
 SRC=/share/govee/src
 
 # The Music Assistant app's container: app_<repo>_music_assistant (older Supervisor: addon_...).
@@ -22,8 +22,16 @@ container() {
   fi
 }
 
+# The newest vX.Y.Z tag, or main when there is no release yet.
+latest_release() {
+  tag=$(git ls-remote --tags --refs "$REPO" 'v*' | sed -n 's|.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' \
+    | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -n1)
+  echo "${tag:-main}"
+}
+
 fetch() {
   mkdir -p /share/govee
+  [ -n "$REF" ] || REF=$(latest_release)
   if [ -d "$SRC/.git" ]; then
     git -C "$SRC" fetch -q origin "$REF" && git -C "$SRC" checkout -q -f FETCH_HEAD
   else

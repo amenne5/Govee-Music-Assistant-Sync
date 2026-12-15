@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      # This repo uses the SHA-256 object format, which actions/checkout cannot fetch.
+      - name: Check out the tag
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git fetch --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          git checkout --detach "refs/tags/${TAG}"
+      - name: Build the zip
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          find govee_lights_sync -name __pycache__ -prune -exec rm -rf {} +
+          zip -r "govee_lights_sync-${TAG}.zip" govee_lights_sync
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "govee_lights_sync-${TAG}.zip" --clobber --repo "$GITHUB_REPOSITORY"

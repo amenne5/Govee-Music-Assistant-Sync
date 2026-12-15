@@ -5,11 +5,13 @@ folder. Music Assistant does not load plugins from anywhere else yet.
 
 ## Before you start
 
-1. In the Govee Home app, open each light's settings and turn on **LAN Control**. Not every model has it;
+1. You need Music Assistant 2.10 or newer (tested on 2.10). The plugin will not load on older versions.
+2. In the Govee Home app, open each light's settings and turn on **LAN Control**. Not every model has it;
    if the switch is missing, the light cannot be used.
-2. Get the plugin: download the latest release from the
-   [releases page](https://github.com/amenne5/Govee-Music-Assistant-Sync/releases), or clone the repository.
-   You need only the `govee_lights_sync/` folder.
+3. Get the plugin: on the [releases page](https://github.com/amenne5/Govee-Music-Assistant-Sync/releases),
+   download `govee_lights_sync-<version>.zip` from the latest release and unzip it. It holds just the
+   `govee_lights_sync/` folder, which is all you need. (`main` can be ahead of the latest release and is not
+   always tested on hardware.)
 
 ## Running Music Assistant in Docker
 
@@ -70,7 +72,7 @@ steps below set that up once and keep it going.
    sh /share/govee/haos-install.sh install
    ```
 
-   This clones the plugin, copies it into the Music Assistant container, and restarts the app.
+   This fetches the latest release, copies it into the Music Assistant container, and restarts the app.
 4. To have the plugin put back after updates, add this line under **init_commands** in the Advanced SSH app's
    Configuration, then restart that app:
 
@@ -81,9 +83,10 @@ steps below set that up once and keep it going.
    The watcher checks every 30 seconds. If the plugin is gone from the Music Assistant container, it copies it
    back and restarts Music Assistant once.
 
-To update the plugin, run `sh /share/govee/haos-install.sh install` again; the watcher only puts back the version
-that was last installed. To install a tag or branch other than `main`, put `GOVEE_REF=<ref>` in front of the
-install command, for example `GOVEE_REF=v0.1.0 sh /share/govee/haos-install.sh install`.
+To update to the newest release, run `sh /share/govee/haos-install.sh install` again; the watcher only puts back
+the version that was last installed. To install a specific release or branch instead, put `GOVEE_REF=<ref>` in
+front of the install command, for example `GOVEE_REF=v0.1.0 sh /share/govee/haos-install.sh install` or
+`GOVEE_REF=main` for the latest untested code.
 
 The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
 the lights, but a light that is already set up keeps working. See Networking below.

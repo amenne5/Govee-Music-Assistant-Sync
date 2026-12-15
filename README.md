@@ -6,6 +6,9 @@ same for Hue. It talks to the lights over the Govee **LAN API**, so nothing goes
 
 **Status: experimental.** Tested on one model, the H61C5. See [tested devices](docs/tested-devices.md).
 
+**Requires Music Assistant 2.10 or newer** (tested on 2.10). Older versions lack the Sendspin features the
+plugin builds on, and it will not load there.
+
 ## How it works
 
 Each Govee light shows up in Music Assistant as a virtual light player. Join it to a Sendspin player
