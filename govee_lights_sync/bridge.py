@@ -328,7 +328,7 @@ class GoveeBridge:
     def _on_follow_track(self, snap: Snapshot, origin_us: int) -> None:
         """A new track (or a re-sync) is being followed: set its colors and beat schedule."""
         self._cancel_beats()
-        player = self.mass.players.get(self._tap.player_id) if self._tap else None
+        player = self.mass.players.get_player(self._tap.player_id) if self._tap else None
         media = getattr(player, "current_media", None)
         palette = getattr(media, "palette", None)
         if palette is not None:
