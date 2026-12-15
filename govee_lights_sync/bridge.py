@@ -36,7 +36,7 @@ from music_assistant.providers.sendspin.bridge_role import (
     BridgeColorRole,
     BridgeVisualizerRole,
 )
-from music_assistant_models.enums import ContentType, PlaybackState, PlayerType
+from music_assistant_models.enums import ContentType, PlaybackState, PlayerType, ProviderType
 from music_assistant_models.media_items import AudioFormat
 
 from .config import (
@@ -79,6 +79,7 @@ _VISUALIZER_RATE_HZ = 20
 
 # Session start retries when the bridge is slow to answer.
 _START_ATTEMPTS = 6
+_BEAT_ATTEMPTS = 30  # about 90 s for the beat analysis of a new track to land
 _START_BACKOFF_S = 1.5
 
 
@@ -113,6 +114,7 @@ class GoveeBridge:
         self._starting: bool = False
         self._latency_us = 0
         self._tap: FollowTap | None = None
+        self._beats_task: asyncio.Task[None] | None = None
         self._request: VisualizerStatePayload | None = None
 
     async def start(self) -> None:
@@ -183,6 +185,7 @@ class GoveeBridge:
             on_frame=self._on_visualizer_frame,
             on_active=self._on_follow_active,
             on_reset=self._on_stream_clear,
+            on_track=self._on_follow_track,
         )
         self._tap.set_player(self.provider.settings.follow_player)
 
@@ -197,6 +200,7 @@ class GoveeBridge:
         if self._tap is not None:
             await self._tap.stop()
             self._tap = None
+        self._cancel_beats()
         self._cancel_render_loop()
         if self._stop_debounce_task and not self._stop_debounce_task.done():
             self._stop_debounce_task.cancel()
@@ -315,6 +319,61 @@ class GoveeBridge:
             source_wait_timeout=5.0,
         ):
             yield chunk
+
+    def _cancel_beats(self) -> None:
+        if self._beats_task is not None:
+            self._beats_task.cancel()
+            self._beats_task = None
+
+    def _on_follow_track(self, snap: Snapshot, origin_us: int) -> None:
+        """A new track (or a re-sync) is being followed: set its colors and beat schedule."""
+        self._cancel_beats()
+        player = self.mass.players.get(self._tap.player_id) if self._tap else None
+        media = getattr(player, "current_media", None)
+        palette = getattr(media, "palette", None)
+        if palette is not None:
+            self._engine.set_album_palette(
+                {
+                    name: (tuple(value) if value is not None else None)
+                    for name in (
+                        "background_dark",
+                        "background_light",
+                        "primary",
+                        "accent",
+                        "on_dark",
+                        "on_light",
+                    )
+                    if (value := getattr(palette, name, None)) is not None
+                }
+            )
+        self._beats_task = self.mass.create_task(self._load_beats(snap.item, origin_us))
+
+    async def _load_beats(self, item: QueueItem, origin_us: int) -> None:
+        """Fetch the track's beat analysis (it may still be running) and schedule the beats."""
+        details = item.streamdetails
+        if details is None or not any(
+            p.available and p.domain == "smart_fades"
+            for p in self.mass.get_providers(ProviderType.AUDIO_ANALYSIS)
+        ):
+            return  # no beat source: the peaks drive the hits, as for a grouped light
+        for _ in range(_BEAT_ATTEMPTS):
+            analysis = await self.mass.streams.audio_analysis.get_audio_analysis(
+                details.item_id,
+                details.provider,
+                media_type=details.media_type,
+                priority=("smart_fades",),
+            )
+            if analysis is not None and analysis.beats is not None and len(analysis.beats) > 0:
+                downbeats = {float(d) for d in (analysis.downbeats or [])}
+                now_us = self.sendspin_server.clock.now_us()
+                beats = [
+                    (origin_us + int(float(b) * 1_000_000), float(b) in downbeats)
+                    for b in analysis.beats
+                ]
+                self._engine.signals.clear_beats()
+                self._engine.signals.push_beats([b for b in beats if b[0] >= now_us])
+                return
+            await asyncio.sleep(3.0)
 
     def _on_follow_active(self, active: bool) -> None:
         """The followed speaker started or stopped playing: bring the lights up or let go."""

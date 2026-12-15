@@ -9,7 +9,7 @@
     },
     "follow_player": {
       "label": "Follow speaker",
-      "description": "Make the lights react to the music of this speaker without adding them to its group, so the speaker keeps its own DSP / EQ and the queue is never touched. Change it any time to point the lights at another speaker. Choose None to use the lights as a group member instead. Only the music is followed: album-art colors are not available in this mode."
+      "description": "Make the lights react to the music of this speaker without adding them to its group, so the speaker keeps its own DSP / EQ and the queue is never touched. Change it any time to point the lights at another speaker. Choose None to use the lights as a group member instead. Beats and album-art colors work the same as for a grouped light."
     },
     "preset": {
       "label": "Preset",

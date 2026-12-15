@@ -53,6 +53,7 @@ class FollowTap:
         on_frame: Callable[[Any], None],
         on_active: Callable[[bool], None],
         on_reset: Callable[[], None],
+        on_track: Callable[[Snapshot, int], None] | None = None,
     ) -> None:
         """Wire the tap; call :meth:`set_player` to start it."""
         self._read = read
@@ -62,6 +63,7 @@ class FollowTap:
         self._on_frame = on_frame
         self._on_active = on_active
         self._on_reset = on_reset
+        self._on_track = on_track
         self._player_id = ""
         self._task: asyncio.Task[None] | None = None
         self._decode: asyncio.Task[None] | None = None
@@ -145,6 +147,9 @@ class FollowTap:
         self._decode_start_s = float(int(snap.position_s))
         # the decode starts at a whole second, so the time stamps are aligned to that
         self._decode_started_us = self._now_us() - int((snap.position_s - self._decode_start_s) * 1e6)
+        if self._on_track is not None:
+            # the server-clock time of the track's start, for anything keyed to the track's timeline
+            self._on_track(snap, self._decode_started_us - int(self._decode_start_s * 1e6))
         self._decode = asyncio.get_running_loop().create_task(self._feed(snap))
 
     async def _feed(self, snap: Snapshot) -> None:
