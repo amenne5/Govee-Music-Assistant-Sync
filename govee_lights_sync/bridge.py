@@ -11,7 +11,9 @@ colors at render time, and streams them to the target's lights.
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
+import time
 from contextlib import suppress
 from typing import TYPE_CHECKING, cast
 
@@ -21,8 +23,10 @@ from aiosendspin.models.core import DeviceInfo as SendspinDeviceInfo
 from aiosendspin.models.types import UndefinedField
 from aiosendspin.models.visualizer import (
     ClientHelloVisualizerSupport,
+    StreamStartVisualizer,
     VisualizerStatePayload,
 )
+from aiosendspin.server.roles.visualizer.features import VisualizerFeatureExtractor
 
 # The spectrum request model was renamed between aiosendspin releases; accept both.
 _SpectrumRequest = getattr(_viz, "VisualizerSpectrum", None) or _viz.ClientHelloVisualizerSpectrum
@@ -32,7 +36,8 @@ from music_assistant.providers.sendspin.bridge_role import (
     BridgeColorRole,
     BridgeVisualizerRole,
 )
-from music_assistant_models.enums import PlayerType
+from music_assistant_models.enums import ContentType, PlaybackState, PlayerType
+from music_assistant_models.media_items import AudioFormat
 
 from .config import (
     SPECTRUM_BINS,
@@ -42,9 +47,13 @@ from .config import (
     Settings,
 )
 from .effects import EffectEngine
+from .follow import CHANNELS, SAMPLE_RATE, FollowTap, Snapshot
 from .targets import TargetUnavailableError
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+    from music_assistant_models.queue_item import QueueItem
     from aiosendspin.models.core import ServerStatePayload
     from aiosendspin.models.visualizer import BeatTiming
     from aiosendspin.server import (
@@ -103,6 +112,8 @@ class GoveeBridge:
         self._render_handle: asyncio.TimerHandle | None = None
         self._starting: bool = False
         self._latency_us = 0
+        self._tap: FollowTap | None = None
+        self._request: VisualizerStatePayload | None = None
 
     async def start(self) -> None:
         """Start the bridge — register as an in-process Sendspin visualizer client."""
@@ -120,7 +131,7 @@ class GoveeBridge:
         # is ~20-30 bytes; one second's worth fits comfortably under
         # the buffer cap below.
         support = ClientHelloVisualizerSupport(buffer_capacity=2048)
-        request = VisualizerStatePayload(
+        self._request = request = VisualizerStatePayload(
             rate_max=_VISUALIZER_RATE_HZ,
             # Peaks requested as a fallback for when beats aren't computed yet.
             types=["beat", "peak", "spectrum"],
@@ -164,6 +175,17 @@ class GoveeBridge:
         # which beat schedules and palette updates flow through.
         self._sendspin_client.attach_preinitialized_roles()
 
+        self._tap = FollowTap(
+            read=self._read_followed,
+            open_pcm=self._open_followed_pcm,
+            now_us=self.sendspin_server.clock.now_us,
+            make_extractor=self._make_extractor,
+            on_frame=self._on_visualizer_frame,
+            on_active=self._on_follow_active,
+            on_reset=self._on_stream_clear,
+        )
+        self._tap.set_player(self.provider.settings.follow_player)
+
         self.logger.info(
             "Govee bridge started for '%s' (%d segments)",
             self.target.name,
@@ -172,6 +194,9 @@ class GoveeBridge:
 
     async def stop(self) -> None:
         """Stop the bridge."""
+        if self._tap is not None:
+            await self._tap.stop()
+            self._tap = None
         self._cancel_render_loop()
         if self._stop_debounce_task and not self._stop_debounce_task.done():
             self._stop_debounce_task.cancel()
@@ -197,6 +222,8 @@ class GoveeBridge:
         """Apply new settings without restarting the bridge."""
         self._engine.configure(settings.effect)
         self._latency_us = settings.latency_ms * 1000
+        if self._tap is not None:
+            self._tap.set_player(settings.follow_player)
 
     async def _start_streaming(self) -> None:
         """Open the target's stream, with retry."""
@@ -249,6 +276,52 @@ class GoveeBridge:
         self._cancel_render_loop()
         self._engine.reset()
         await self.target.aclose()
+
+    # -- Following a speaker without grouping --
+
+    def _make_extractor(self) -> VisualizerFeatureExtractor:
+        """Build the audio analysis the server would run for a grouped light."""
+        config = StreamStartVisualizer.from_request(self._request)
+        return VisualizerFeatureExtractor(sample_rate=SAMPLE_RATE, channels=CHANNELS, config=config)
+
+    def _read_followed(self, player_id: str) -> Snapshot | None:
+        """Read where the followed speaker is in its queue, or None when it is not playing."""
+        try:
+            queue = self.mass.player_queues.get_active_queue(player_id)
+        except Exception:  # noqa: BLE001 - the speaker can vanish; treat as not playing
+            return None
+        item = getattr(queue, "current_item", None)
+        if queue is None or queue.state != PlaybackState.PLAYING or item is None:
+            return None
+        if item.streamdetails is None:
+            return None  # not resolved yet; the next poll tries again
+        position = queue.elapsed_time + max(0.0, time.time() - queue.elapsed_time_last_updated)
+        return Snapshot(key=f"{queue.queue_id}/{item.queue_item_id}", position_s=position, item=item)
+
+    async def _open_followed_pcm(self, item: QueueItem, seek_s: int) -> AsyncGenerator[bytes]:
+        """Decode the playing track a second time for the analysis; the queue is not touched."""
+        pcm = AudioFormat(
+            content_type=ContentType.PCM_S16LE,
+            sample_rate=SAMPLE_RATE,
+            bit_depth=16,
+            channels=CHANNELS,
+        )
+        # a copy, so this read leaves the streamdetails the speaker is playing from alone
+        details = copy.copy(item.streamdetails)
+        async for chunk in self.mass.streams.audio.get_media_stream(
+            streamdetails=details,
+            pcm_format=pcm,
+            seek_position=seek_s,
+            source_wait_timeout=5.0,
+        ):
+            yield chunk
+
+    def _on_follow_active(self, active: bool) -> None:
+        """The followed speaker started or stopped playing: bring the lights up or let go."""
+        if active:
+            self._on_stream_start()
+        else:
+            self._on_stream_end()
 
     def _on_external_stream_start(self, request: ExternalStreamStartRequest) -> None:
         """Handle playback dialing this client."""

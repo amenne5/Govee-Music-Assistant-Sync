@@ -7,6 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ### Added
 - GitHub Actions CI (lint and tests), issue templates, and an expanded install guide.
+- "Follow speaker" setting: the lights react to a chosen speaker without joining its group, so the speaker keeps its own DSP and the queue is untouched. Switchable at any time.
 
 ## [0.1.0] - first version
 

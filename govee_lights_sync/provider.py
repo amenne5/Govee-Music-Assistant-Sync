@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from music_assistant.models.plugin import PluginProvider
 from music_assistant_models.config_entries import ConfigActionResult
+from music_assistant_models.enums import PlayerType
 
 from . import config as conf
 from .bridge import GoveeBridgeManager
@@ -50,9 +51,23 @@ class GoveeLightsSyncProvider(PluginProvider):
         """Return the current settings."""
         return conf.read(self.config.get_value)
 
+    def _speakers(self) -> list[tuple[str, str]]:
+        """Return the (id, name) of the speakers the lights can follow: not lights or displays."""
+        skip = tuple(
+            t for n in ("LIGHT", "VISUALIZER", "DISPLAY", "SOURCE") if (t := getattr(PlayerType, n, None))
+        )
+        try:
+            players = self.mass.players.iter_players(return_unavailable=False, return_disabled=False)
+        except Exception:  # noqa: BLE001 - settings must still open
+            return []
+        return sorted(
+            ((p.player_id, p.display_name) for p in players if p.type not in skip),
+            key=lambda item: item[1].lower(),
+        )
+
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return the settings screen, with the lights found so far as the choices for Lights."""
-        return build(self._devices, self.config.get_value)
+        return build(self._devices, self.config.get_value, self._speakers())
 
     async def loaded_in_mass(self) -> None:
         """Find the lights and set up a light player for each."""

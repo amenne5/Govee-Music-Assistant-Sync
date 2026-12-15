@@ -11,6 +11,7 @@ from .effects.colors import PRESETS
 from .presets import BUILT_IN, MANUAL, SLOT_FIELDS, SLOTS, slot_key
 
 CONF_LIGHTS: Final = "lights"
+CONF_FOLLOW_PLAYER: Final = "follow_player"
 CONF_PRESET: Final = "preset"
 CONF_STYLE: Final = "style"
 CONF_INTENSITY: Final = "intensity"
@@ -27,6 +28,7 @@ CONF_TEST_LIGHTS: Final = "test_lights"
 # the settings that can change while music plays; anything else reloads the plugin
 LIVE_KEYS: Final = frozenset(
     {
+        CONF_FOLLOW_PLAYER,
         CONF_PRESET,
         *(slot_key(slot, field) for slot in SLOTS for field in SLOT_FIELDS),
         CONF_STYLE,
@@ -86,6 +88,7 @@ class Settings:
     latency_ms: int
     interval_ms: int
     lights: tuple[str, ...]  # device ids or IPs to use; empty means every light that is found
+    follow_player: str = ""  # speaker to follow without grouping; empty means use grouping
 
 
 def _int(value: Any, default: int, low: int, high: int) -> int:
@@ -158,4 +161,5 @@ def read(get: Callable[[str], Any]) -> Settings:
         latency_ms=_int(get(CONF_LATENCY_MS), DEFAULT_LATENCY_MS, 0, 3000),
         interval_ms=UPDATE_RATES.get(rate, UPDATE_RATES[DEFAULT_UPDATE_RATE])[1],
         lights=_list(get(CONF_LIGHTS)),
+        follow_player=str(get(CONF_FOLLOW_PLAYER) or "").strip(),
     )

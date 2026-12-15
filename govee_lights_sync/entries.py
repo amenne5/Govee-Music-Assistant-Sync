@@ -17,6 +17,7 @@ from .config import (
     CONF_BRIGHTNESS,
     CONF_COLORS,
     CONF_CUSTOM_COLORS,
+    CONF_FOLLOW_PLAYER,
     CONF_INTENSITY,
     CONF_LATENCY_MS,
     CONF_LAYOUT,
@@ -58,7 +59,9 @@ def _labelled(entry: ConfigEntry) -> ConfigEntry:
 
 
 def build(
-    lights: Iterable[GoveeDevice] = (), get: Callable[[str], Any] | None = None
+    lights: Iterable[GoveeDevice] = (),
+    get: Callable[[str], Any] | None = None,
+    players: Iterable[tuple[str, str]] = (),
 ) -> tuple[ConfigEntry, ...]:
     """
     Return the entries: the everyday ones first, the timing and hardware ones as advanced.
@@ -72,7 +75,7 @@ def build(
     slot_names = {slot: str(get(slot_key(slot, "name")) or "") for slot in SLOTS}
     return tuple(
         _labelled(replace(entry, hidden=_hidden(entry.key, get)))
-        for entry in _entries(lights, slot_names)
+        for entry in _entries(lights, slot_names, players)
     )
 
 
@@ -95,7 +98,11 @@ def _hidden(key: str, get: Callable[[str], Any]) -> bool:
     return False
 
 
-def _entries(lights: Iterable[GoveeDevice], slot_names: dict[str, str]) -> tuple[ConfigEntry, ...]:
+def _entries(
+    lights: Iterable[GoveeDevice],
+    slot_names: dict[str, str],
+    players: Iterable[tuple[str, str]] = (),
+) -> tuple[ConfigEntry, ...]:
     light_options = [ConfigValueOption(d.ip, title=f"{d.sku or 'Govee'} ({d.ip})") for d in lights]
     return (
         ConfigEntry(
@@ -112,6 +119,18 @@ def _entries(lights: Iterable[GoveeDevice], slot_names: dict[str, str]) -> tuple
             required=False,
             options=light_options,
             requires_reload=True,
+            category="settings",
+        ),
+        ConfigEntry(
+            key=CONF_FOLLOW_PLAYER,
+            type=ConfigEntryType.STRING,
+            default_value="",
+            required=False,
+            options=[
+                ConfigValueOption("", title="None (lights react to the group they are in)"),
+                *(ConfigValueOption(pid, title=name) for pid, name in players),
+            ],
+            immediate_apply=True,
             category="settings",
         ),
         ConfigEntry(

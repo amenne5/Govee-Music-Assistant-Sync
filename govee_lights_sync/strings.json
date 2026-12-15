@@ -7,6 +7,10 @@
       "label": "Lights",
       "description": "Which Govee lights to use. Leave empty to use every light that is found. LAN Control must be on for each light in the Govee Home app. Changing this reloads the plugin."
     },
+    "follow_player": {
+      "label": "Follow speaker",
+      "description": "Make the lights react to the music of this speaker without adding them to its group, so the speaker keeps its own DSP / EQ and the queue is never touched. Change it any time to point the lights at another speaker. Choose None to use the lights as a group member instead. Only the music is followed: album-art colors are not available in this mode."
+    },
     "preset": {
       "label": "Preset",
       "description": "Pick a ready-made look (Chill, Party, Rock / EDM, Acoustic, Focus) or one of your four custom presets, and switch whenever the music changes. Manual uses the style, intensity, brightness and colors shown below. To edit a custom preset, choose it and change its settings; rename it in its Name field."
