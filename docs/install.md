@@ -49,10 +49,48 @@ container.
 To update the plugin, replace the folder on the host and restart the container. To remove it, delete
 the volume line and the folder.
 
-## Home Assistant add-on and other installs
+## Home Assistant OS (Music Assistant app)
+
+The Music Assistant app only shares `/media` and `/ssl` with Home Assistant, and it reads plugins only from
+inside its own container. So the plugin has to be copied into the container with Docker, and copied again
+whenever the app is updated or recreated (a plain restart from the Home Assistant UI also recreates it). The
+steps below set that up once and keep it going.
+
+1. Install the **Advanced SSH & Web Terminal** app (Settings, Apps, App Store; it is in the Community
+   Apps repository). In its Configuration, set `ssh.username` to `root` and add your public key to
+   `ssh.authorized_keys` (or set a password). If the official **Terminal & SSH** app is running, stop it,
+   because both use port 22.
+2. On the app's Info tab, turn **Protection mode** off. This is what gives it access to Docker. You can turn it
+   back on after installing, but the watcher in step 4 needs it off to keep working.
+3. Open the web terminal (or `ssh root@homeassistant.local`) and run:
+
+   ```
+   mkdir -p /share/govee
+   curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/main/scripts/haos-install.sh -o /share/govee/haos-install.sh
+   sh /share/govee/haos-install.sh install
+   ```
+
+   This clones the plugin, copies it into the Music Assistant container, and restarts the app.
+4. To have the plugin put back after updates, add this line under **init_commands** in the Advanced SSH app's
+   Configuration, then restart that app:
+
+   ```
+   nohup bash /share/govee/haos-install.sh watch >/share/govee/watch.log 2>&1 &
+   ```
+
+   The watcher checks every 30 seconds. If the plugin is gone from the Music Assistant container, it copies it
+   back and restarts Music Assistant once.
+
+To update the plugin, run `sh /share/govee/haos-install.sh install` again. To use a branch other than `main`, put
+`GOVEE_REF=<branch>` in front of the command (for the watcher too, in the init_commands line).
+
+The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
+the lights, but a light that is already set up keeps working. See Networking below.
+
+## Other installs
 
 Copy `govee_lights_sync/` into `music_assistant/providers/` of your Music Assistant installation and
-restart the server. Add-on installs may lose the copy on an add-on update, so check after updating.
+restart the server.
 
 ## Turn it on
 
