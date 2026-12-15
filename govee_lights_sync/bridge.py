@@ -36,6 +36,7 @@ from music_assistant.providers.sendspin.bridge_role import (
     BridgeColorRole,
     BridgeVisualizerRole,
 )
+from music_assistant.helpers.colors import get_palette_for_url
 from music_assistant_models.enums import ContentType, PlaybackState, PlayerType, ProviderType
 from music_assistant_models.media_items import AudioFormat
 
@@ -116,6 +117,7 @@ class GoveeBridge:
         self._tap: FollowTap | None = None
         self._beats_task: asyncio.Task[None] | None = None
         self._palette_seen: object = None
+        self._palette_url: str | None = None
         self._request: VisualizerStatePayload | None = None
 
     async def start(self) -> None:
@@ -330,8 +332,27 @@ class GoveeBridge:
     def _sync_palette(self) -> None:
         """Use the followed speaker's cover colors; they arrive a moment after the track starts."""
         player = self.mass.players.get_player(self._tap.player_id) if self._tap else None
-        palette = getattr(getattr(player, "current_media", None), "palette", None)
-        if palette is None or palette == self._palette_seen:
+        state = getattr(player, "state", None)
+        media = getattr(state, "current_media", None) or getattr(player, "current_media", None)
+        if media is None:
+            return
+        palette = getattr(media, "palette", None)
+        if palette is None:
+            # not attached to the player yet: work it out from the cover (cached by the server)
+            url = getattr(media, "image_url", None)
+            if url and url != self._palette_url:
+                self._palette_url = url
+                self.mass.create_task(self._fetch_palette(url))
+            return
+        self._apply_palette(palette)
+
+    async def _fetch_palette(self, url: str) -> None:
+        palette = await get_palette_for_url(self.mass, url)
+        if palette is not None and url == self._palette_url:
+            self._apply_palette(palette)
+
+    def _apply_palette(self, palette: object) -> None:
+        if palette == self._palette_seen:
             return
         self._palette_seen = palette
         self._engine.set_album_palette(
@@ -348,6 +369,7 @@ class GoveeBridge:
                 if (value := getattr(palette, name, None)) is not None
             }
         )
+        self.logger.debug("Cover colors applied for '%s'", self.target.name)
 
     def _on_follow_track(self, snap: Snapshot, origin_us: int) -> None:
         """A new track (or a re-sync) is being followed: set its colors and beat schedule."""
