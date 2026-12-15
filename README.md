@@ -28,7 +28,7 @@ the cover colors.
 ## More
 
 - [Install guide](docs/install.md), including Docker Compose and network notes
-- [Changelog](CHANGELOG.md), [releasing](docs/releasing.md), [submitting upstream](docs/upstream.md)
+- [Security policy](SECURITY.md), [changelog](CHANGELOG.md), [releasing](docs/releasing.md), [submitting upstream](docs/upstream.md)
 - Own a different model? Send a [device report](../../issues/new?template=device_report.yml).
 
 ## Settings
