@@ -68,6 +68,8 @@ class FollowTap:
         self._task: asyncio.Task[None] | None = None
         self._decode: asyncio.Task[None] | None = None
         self._decode_key: str | None = None
+        self._failed_key: str | None = None  # the track whose audio could not be read
+        self._failures = 0
         self._decode_start_s = 0.0
         self._decode_started_us = 0
         self._active = False
@@ -172,7 +174,10 @@ class FollowTap:
         except asyncio.CancelledError:
             raise
         except Exception as err:  # noqa: BLE001 - provider code; the lights just stay dark
-            LOGGER.warning("Cannot read the audio of the followed speaker: %s", err)
-            # try again after a moment instead of on every poll
-            await asyncio.sleep(2.0)
+            # warn once per track, then retry quietly and less often
+            self._failures = self._failures + 1 if self._failed_key == snap.key else 1
+            self._failed_key = snap.key
+            log = LOGGER.warning if self._failures == 1 else LOGGER.debug
+            log("Cannot read the audio of the followed speaker: %s", err)
+            await asyncio.sleep(min(2.0 * 2 ** (self._failures - 1), 30.0))
             self._decode_key = None

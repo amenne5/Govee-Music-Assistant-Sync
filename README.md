@@ -13,11 +13,17 @@ or group and the light follows the music: a slow glow that breathes with the lou
 every kick, a ripple that travels out from the middle, sparkles on the highs. The effects are built
 for this plugin; see [how the effects work](docs/effects.md).
 
+You can also leave the lights out of any group and set **Follow speaker** instead. The lights then react to
+whatever that speaker plays, and the speaker keeps its own DSP and EQ because nothing joins its group. Plugin
+sources (such as a Spotify Connect receiver) can not be read a second time, so for those the lights only show
+the cover colors.
+
 ## Setup
 
 1. In the Govee Home app, open each light's settings and turn on **LAN Control**.
 2. Install the plugin (see [install](docs/install.md)) and add it under Settings, Plugins.
-3. Join a Govee light player to a playing Sendspin player or group.
+3. Either join a Govee light player to a playing Sendspin player or group, or pick a speaker under
+   **Follow speaker** in the plugin's settings.
 
 ## More
 
@@ -32,6 +38,8 @@ Everyday settings:
 | Setting | What it does |
 |---|---|
 | Lights | Which lights to use. Empty means every light that is found. |
+| Follow speaker | React to this speaker without joining its group. None means the lights are used as a group member. |
+| Preset | A ready-made look (Chill, Party, Rock / EDM, Acoustic, Focus), Manual, or one of four renameable custom presets. |
 | Style | Smooth, Ambient, Spectrum, Energetic, Party, Kick, Flashing (calm to wild). |
 | Intensity | 1 gentle to 10 dramatic. Never raises the flash rate above the flash limit. |
 | Brightness | Overall brightness. |

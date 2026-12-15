@@ -69,16 +69,20 @@ class GoveeLanClient:
         if self._transport is not None:
             return
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind(("", self._listen_port))
-        group = struct.pack("4sl", socket.inet_aton(MULTICAST_GROUP), socket.INADDR_ANY)
         try:
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, group)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("", self._listen_port))
+            group = struct.pack("4sl", socket.inet_aton(MULTICAST_GROUP), socket.INADDR_ANY)
+            try:
+                sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, group)
+            except OSError:
+                LOGGER.debug("Could not join multicast group; unicast replies still work")
+            sock.setblocking(False)
+            loop = asyncio.get_running_loop()
+            transport, _ = await loop.create_datagram_endpoint(lambda: _Endpoint(self), sock=sock)
         except OSError:
-            LOGGER.debug("Could not join multicast group; unicast replies still work")
-        sock.setblocking(False)
-        loop = asyncio.get_running_loop()
-        transport, _ = await loop.create_datagram_endpoint(lambda: _Endpoint(self), sock=sock)
+            sock.close()
+            raise
         self._transport = transport  # type: ignore[assignment]
 
     async def close(self) -> None:
@@ -234,8 +238,9 @@ class GoveeLanClient:
         if isinstance(color, dict):
             data = {"color": color, "colorTemInKelvin": status.get("colorTemInKelvin", 0)}
             messages.append(build_message("colorwc", data))
-        if "brightness" in status:
-            messages.append(brightness_message(int(status["brightness"])))
+        brightness = status.get("brightness")
+        if isinstance(brightness, int | float) and not isinstance(brightness, bool):
+            messages.append(brightness_message(max(0, min(100, int(brightness)))))
         if status.get("onOff") == 0:
             messages.append(turn_message(False))
         return messages

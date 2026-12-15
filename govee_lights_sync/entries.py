@@ -103,7 +103,7 @@ def _entries(
     slot_names: dict[str, str],
     players: Iterable[tuple[str, str]] = (),
 ) -> tuple[ConfigEntry, ...]:
-    light_options = [ConfigValueOption(d.ip, title=f"{d.sku or 'Govee'} ({d.ip})") for d in lights]
+    light_options = [ConfigValueOption(d.device_id or d.ip, title=f"{d.sku or 'Govee'} ({d.ip})") for d in lights]
     return (
         ConfigEntry(
             key="photosensitivity",

@@ -5,16 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
-### Added
-- GitHub Actions CI (lint and tests), issue templates, and an expanded install guide.
-- "Follow speaker" setting: the lights react to a chosen speaker without joining its group, so the speaker keeps its own DSP and the queue is untouched. Switchable at any time.
+## [0.1.0] - 2026-12-15
 
-## [0.1.0] - first version
+First release.
 
 ### Added
 - Govee LAN client: discovery, on/off, brightness, color, and segment streaming.
 - Effects engine with seven styles from Smooth to Flashing, a flash limiter, and album-art colors.
 - Presets: built-in looks and four renameable custom presets.
+- "Follow speaker" setting: the lights react to a chosen speaker without joining its group, so the speaker keeps its own DSP and the queue is untouched. Switchable at any time.
 - Test lights button, Light latency and Update rate settings.
 - The light is restored when the music stops.
+- Install script and guide for Home Assistant OS, with a watcher that puts the plugin back after Music Assistant updates.
+- GitHub Actions CI (lint and tests), issue templates, and an expanded install guide.
 - Tested on the H61C5 only.

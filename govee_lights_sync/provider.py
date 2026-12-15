@@ -7,6 +7,7 @@ to a player, its light reacts.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING
 
@@ -72,30 +73,43 @@ class GoveeLightsSyncProvider(PluginProvider):
     async def loaded_in_mass(self) -> None:
         """Find the lights and set up a light player for each."""
         settings = self.settings
-        self._client = GoveeLanClient(settings.interval_ms / 1000)
+        client = self._client = GoveeLanClient(settings.interval_ms / 1000)
         manager = self._bridge_manager = GoveeBridgeManager(self)
         try:
-            await self._client.start()
-            self._devices = await self._client.discover(timeout=2.0)
+            await client.start()
+            self._devices = await client.discover(timeout=2.0)
         except OSError as err:
             self.logger.error("Cannot open the Govee LAN socket (port 4002 in use?): %s", err)
             self.available = False
             return
         if self._bridge_manager is not manager:
             return  # unloaded while the scan was running
-        chosen = [d for d in self._devices if not settings.lights or d.ip in settings.lights]
-        # a chosen IP that did not answer the scan is still used, by IP alone
-        known = {d.ip for d in self._devices}
-        for ip in settings.lights:
-            if ip in known:
+        # a light is chosen by device id (stays right when its address changes) or by IP
+        wanted = set(settings.lights)
+        chosen = [d for d in self._devices if not wanted or d.ip in wanted or d.device_id in wanted]
+        matched = {d.ip for d in chosen} | {d.device_id for d in chosen}
+        for value in settings.lights:
+            if value in matched:
                 continue
-            # not in the multicast scan: ask it directly so we still learn its model
-            device = await self._client.identify(ip)
+            if ":" in value:  # a device id that did not answer the scan
+                self.logger.warning("Govee light %s was not found on the network", value)
+                continue
+            # an IP that is not in the multicast scan: ask it directly so we still learn its model
+            if self._bridge_manager is not manager:
+                return  # unloaded while asking an earlier light
+            try:
+                device = await client.identify(value)
+            except Exception:
+                if self._bridge_manager is not manager:
+                    return  # unloaded while asking: the socket was closed under us
+                raise
+            if self._bridge_manager is not manager:
+                return
             if device is None:
                 self.logger.warning(
-                    "Govee light %s did not say which model it is; driving it as one color", ip
+                    "Govee light %s did not say which model it is; driving it as one color", value
                 )
-                device = GoveeDevice(ip, "", "")
+                device = GoveeDevice(value, "", "")
             chosen.append(device)
         if not chosen:
             self.logger.warning(
@@ -103,23 +117,23 @@ class GoveeLightsSyncProvider(PluginProvider):
             )
         else:
             self.logger.info("Govee lights: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in chosen))
-        self._targets = [GoveeLanTarget(self._client, device) for device in chosen]
+        self._targets = [GoveeLanTarget(client, device) for device in chosen]
         await manager.setup_bridges(self._targets)
+        if self._bridge_manager is not manager:
+            await manager.stop_all()  # unloaded while the players were being set up
+            return
         self.available = True
 
     async def handle_config_action(self, action: str) -> ConfigActionResult | None:
         """Run the "Test lights" button: the test pattern on every light not playing music."""
         if action != conf.CONF_TEST_LIGHTS:
             await super().handle_config_action(action)  # raises for an unknown action
-        idle = [target for target in self._targets if not target.is_streaming]
-        if not idle:
-            return ConfigActionResult(
-                message="No light is free to test. Pause the music and try again."
-                if self._targets
-                else "No Govee lights found."
-            )
-        for target in idle:
-            await target.run_test()
+        if not self._targets:
+            return ConfigActionResult(message="No Govee lights found.")
+        # all lights at once; a light that is playing music is skipped
+        tested = await asyncio.gather(*(target.run_test() for target in self._targets))
+        if not any(tested):
+            return ConfigActionResult(message="No light is free to test. Pause the music and try again.")
         return None
 
     async def unload(self, is_removed: bool = False) -> None:

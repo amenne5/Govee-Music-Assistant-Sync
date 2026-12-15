@@ -56,6 +56,14 @@ class GoveeLanTarget:
         self._client = client
         self._device = device
         self._streaming = False
+        # True from the first command we send until the light is given back; a start that is
+        # cancelled half way still has to be undone, even though frames never flowed.
+        self._taken = False
+        # False while a restore is unfinished (it was cut short); the saved state is then kept,
+        # because the light is still showing our colors rather than the user's.
+        self._restore_done = True
+        # start() and run_test() must not interleave, or one saves the other's colors as "before"
+        self._lock = asyncio.Lock()
         self._previous: dict[str, Any] | None = None
         self._frame: list[RGB8] = []
         self._mode_sent = 0.0
@@ -82,8 +90,11 @@ class GoveeLanTarget:
 
     async def start(self) -> None:
         """Remember the light's state so it can be restored, then take it over."""
-        self._previous = await self._client.query_status(self._device.ip)
-        await self._begin()
+        async with self._lock:
+            if self._taken:
+                return
+            await self._remember()
+            await self._begin()
 
     def send(self, frame: list[RGB8]) -> None:
         """Send one color per segment (a single light takes the first)."""
@@ -94,28 +105,51 @@ class GoveeLanTarget:
 
     async def aclose(self) -> None:
         """Stop driving the light and put it back as it was, when that is known."""
-        if not self._streaming:
+        if not self._taken:
             return
-        self._streaming = False
+        self._taken = self._streaming = False
         await self._end()
 
-    async def run_test(self, step: float = 1.0) -> None:
-        """Show the test pattern, then restore the light. Does nothing while music is streaming."""
-        if self._streaming:
-            return
-        self._previous = await self._client.query_status(self._device.ip)
-        await self._begin()
-        try:
-            for seconds, frame in pattern(self.segments):
-                self._push(frame)
-                await asyncio.sleep(seconds * step)
-        finally:
-            self._streaming = False
-            await self._end()
+    async def run_test(self, step: float = 1.0) -> bool:
+        """Show the test pattern, then restore the light. Returns False when the light was busy."""
+        if self._taken:
+            return False
+        async with self._lock:
+            if self._taken:
+                return False
+            await self._remember()
+            try:
+                await self._begin()
+                for seconds, frame in pattern(self.segments):
+                    self._push(frame)
+                    await asyncio.sleep(seconds * step)
+            finally:
+                self._taken = self._streaming = False
+                await self._end()
+        return True
 
     # -- internals --
 
+    async def _remember(self) -> None:
+        """Save the light's current state for the restore."""
+        if not self._restore_done and self._previous is not None:
+            return  # the last restore was cut short: keep the state from before that
+        status = None
+        for _ in range(3):
+            status = await self._client.query_status(self._device.ip)
+            if status is not None:
+                break
+        if status is None:
+            LOGGER.warning(
+                "%s did not report its state (is another app taking its LAN replies?); "
+                "it will not be restored when the music stops",
+                self.name,
+            )
+        self._previous = status
+
     async def _begin(self) -> None:
+        self._taken = True
+        self._restore_done = False
         # The light handles these one at a time and drops or reorders commands that arrive
         # together, so space them out; segment mode last, or a later command can end it.
         self._client.turn(self._device.ip, True)
@@ -133,15 +167,18 @@ class GoveeLanTarget:
     async def _end(self) -> None:
         """Leave segment mode, then put the light back as it was (on or off, color, brightness)."""
         ip = self._device.ip
-        if self.segments > 1:
-            self._client.set_segment_mode(ip, False)
-            await asyncio.sleep(_SETTLE_S)
-        if self._previous is None:
-            return
-        # one at a time: the light drops commands that arrive together
-        for payload in self._client.restore_messages(self._previous):
-            self._client.send(ip, payload)
-            await asyncio.sleep(_SETTLE_S)
+        try:
+            if self.segments > 1:
+                self._client.set_segment_mode(ip, False)
+                await asyncio.sleep(_SETTLE_S)
+            if self._previous is not None:
+                # one at a time: the light drops commands that arrive together
+                for payload in self._client.restore_messages(self._previous):
+                    self._client.send(ip, payload)
+                    await asyncio.sleep(_SETTLE_S)
+        except Exception:  # noqa: BLE001 - giving the light back must never raise
+            LOGGER.exception("Could not restore %s", self.name)
+        self._restore_done = True
 
     def _push(self, frame: list[RGB8]) -> None:
         if self.segments == 1:

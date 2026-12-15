@@ -5,18 +5,29 @@
 #   haos-install.sh install   copy the plugin into the app now and restart it
 #   haos-install.sh watch     keep checking, and put the plugin back after an app update or restart
 #
-# Set GOVEE_REF to install a branch or tag other than main.
+# Set GOVEE_REF to install a branch or tag other than main. The watcher re-copies whatever the last
+# install fetched; it does not update the plugin by itself.
 set -u
-C=app_d5369777_music_assistant
 REPO=https://github.com/amenne5/Govee-Music-Assistant-Sync.git
 REF=${GOVEE_REF:-main}
 SRC=/share/govee/src
+
+# The Music Assistant app's container: app_<repo>_music_assistant (older Supervisor: addon_...).
+# Set MA_CONTAINER to pick one yourself.
+container() {
+  if [ -n "${MA_CONTAINER:-}" ]; then
+    echo "$MA_CONTAINER"
+  else
+    docker ps --format '{{.Names}}' | grep -E '^(app|addon)_[^_]+_music_assistant(_beta)?$' | head -n1
+  fi
+}
 
 fetch() {
   mkdir -p /share/govee
   if [ -d "$SRC/.git" ]; then
     git -C "$SRC" fetch -q origin "$REF" && git -C "$SRC" checkout -q -f FETCH_HEAD
   else
+    rm -rf "$SRC"   # a clone that was cut short
     git clone -q --branch "$REF" "$REPO" "$SRC"
   fi
 }
@@ -38,15 +49,21 @@ copy_in() {
 
 case "${1:-install}" in
   install)
+    C=$(container)
+    if [ -z "$C" ]; then
+      echo "Music Assistant is not running (no app_*_music_assistant container). Start it and try again."
+      exit 1
+    fi
     fetch || exit 1
     copy_in || exit 1
-    docker restart "$C" >/dev/null
+    docker restart "$C" >/dev/null || { echo "Could not restart $C"; exit 1; }
     echo "Installed $(git -C "$SRC" log --oneline -1). Music Assistant is restarting."
     ;;
   watch)
     [ -d "$SRC/.git" ] || fetch
     while true; do
-      if docker ps --format '{{.Names}}' | grep -qx "$C" && ! installed; then
+      C=$(container)
+      if [ -n "$C" ] && ! installed; then
         sleep 20   # let the app finish starting
         copy_in && docker restart "$C" >/dev/null
       fi

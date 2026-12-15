@@ -37,7 +37,13 @@ from music_assistant.providers.sendspin.bridge_role import (
     BridgeVisualizerRole,
 )
 from music_assistant.helpers.colors import get_palette_for_url
-from music_assistant_models.enums import ContentType, PlaybackState, PlayerType, ProviderType
+from music_assistant_models.enums import (
+    ContentType,
+    MediaType,
+    PlaybackState,
+    PlayerType,
+    ProviderType,
+)
 from music_assistant_models.media_items import AudioFormat
 
 from .config import (
@@ -314,8 +320,13 @@ class GoveeBridge:
             bit_depth=16,
             channels=CHANNELS,
         )
+        details = item.streamdetails
+        if details is None or details.media_type == MediaType.PLUGIN_SOURCE:
+            # a plugin source (such as a Connect receiver) can not be opened a second time;
+            # the lights run on the cover colors alone
+            return
         # a copy, so this read leaves the streamdetails the speaker is playing from alone
-        details = copy.copy(item.streamdetails)
+        details = copy.copy(details)
         async for chunk in self.mass.streams.audio.get_media_stream(
             streamdetails=details,
             pcm_format=pcm,

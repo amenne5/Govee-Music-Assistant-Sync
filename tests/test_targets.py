@@ -92,3 +92,46 @@ async def test_light_goes_back_to_what_it_was_doing(setup) -> None:  # noqa: ANN
     assert [m["cmd"] for m in device.received] == ["colorwc", "brightness", "turn"]
     assert device.received[0]["data"]["color"] == {"r": 9, "g": 8, "b": 7}
     assert device.received[-1]["data"]["value"] == 0  # it was off before the music
+
+
+async def test_a_start_cut_short_still_gives_the_light_back(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H61C5"))
+    task = asyncio.create_task(target.start())
+    await asyncio.sleep(0.4)  # part way through taking the light over
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    device.received.clear()
+    await target.aclose()
+    cmds = [m["cmd"] for m in device.received]
+    assert "razer" in cmds and "brightness" in cmds  # left segment mode and restored
+
+
+async def test_an_unfinished_restore_keeps_the_saved_state(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
+    await target.start()
+    saved = {"onOff": 0, "brightness": 30}
+    target._previous = saved  # noqa: SLF001
+    closing = asyncio.create_task(target.aclose())
+    await asyncio.sleep(0.05)
+    closing.cancel()  # music came back during the restore
+    await asyncio.gather(closing, return_exceptions=True)
+    await target.start()
+    assert target._previous is saved  # noqa: SLF001 - not the half restored colors
+    await target.aclose()
+
+
+async def test_music_waits_for_the_test_pattern(setup) -> None:  # noqa: ANN001
+    client, device = setup
+    target = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H6000"))
+    test = asyncio.create_task(target.run_test(step=0.02))
+    await asyncio.sleep(0.05)
+    await target.start()  # waits until the test has restored the light
+    assert test.done() and target.is_streaming
+    await target.aclose()
+
+
+def test_restore_ignores_a_bad_brightness() -> None:
+    messages = lan.GoveeLanClient.restore_messages({"brightness": None, "onOff": 1})
+    assert messages == []

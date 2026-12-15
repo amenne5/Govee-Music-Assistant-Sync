@@ -81,8 +81,9 @@ steps below set that up once and keep it going.
    The watcher checks every 30 seconds. If the plugin is gone from the Music Assistant container, it copies it
    back and restarts Music Assistant once.
 
-To update the plugin, run `sh /share/govee/haos-install.sh install` again. To use a branch other than `main`, put
-`GOVEE_REF=<branch>` in front of the command (for the watcher too, in the init_commands line).
+To update the plugin, run `sh /share/govee/haos-install.sh install` again; the watcher only puts back the version
+that was last installed. To install a tag or branch other than `main`, put `GOVEE_REF=<ref>` in front of the
+install command, for example `GOVEE_REF=v0.1.0 sh /share/govee/haos-install.sh install`.
 
 The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
 the lights, but a light that is already set up keeps working. See Networking below.
