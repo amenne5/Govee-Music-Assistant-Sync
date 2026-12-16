@@ -168,7 +168,10 @@ class FollowTap:
                 wait = (ts_us - AHEAD_US - self._now_us()) / 1e6
                 if wait > 0:
                     await asyncio.sleep(wait)
-                for frame in extractor.process_chunk(chunk, ts_us):
+                # the FFT is CPU work: keep it off the server's event loop (one chunk at a time,
+                # so the extractor is never used by two threads at once)
+                frames = await asyncio.to_thread(extractor.process_chunk, chunk, ts_us)
+                for frame in frames:
                     self._on_frame(frame)
                 sent += len(chunk)
         except asyncio.CancelledError:
