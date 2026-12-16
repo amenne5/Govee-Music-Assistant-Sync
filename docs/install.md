@@ -69,7 +69,7 @@ steps below set that up once and keep it going.
    ```
    mkdir -p /share/govee
    curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/main/scripts/haos-install.sh -o /share/govee/haos-install.sh
-   sh /share/govee/haos-install.sh install
+   bash /share/govee/haos-install.sh install
    ```
 
    This fetches the latest release, copies it into the Music Assistant container, and restarts the app.
@@ -83,9 +83,9 @@ steps below set that up once and keep it going.
    The watcher checks every 30 seconds. If the plugin is gone from the Music Assistant container, it copies it
    back and restarts Music Assistant once.
 
-To update to the newest release, run `sh /share/govee/haos-install.sh install` again; the watcher only puts back
+To update to the newest release, run `bash /share/govee/haos-install.sh install` again; the watcher only puts back
 the version that was last installed. To install a specific release or branch instead, put `GOVEE_REF=<ref>` in
-front of the install command, for example `GOVEE_REF=v0.1.0 sh /share/govee/haos-install.sh install` or
+front of the install command, for example `GOVEE_REF=v0.1.0 bash /share/govee/haos-install.sh install` or
 `GOVEE_REF=main` for the latest untested code.
 
 The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
