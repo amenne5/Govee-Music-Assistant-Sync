@@ -24,7 +24,7 @@ the cover colors.
 ## Setup
 
 1. In the Govee Home app, open each light's settings and turn on **LAN Control**.
-2. Install the plugin (see [install](docs/install.md)) and add it under Settings, Plugins.
+2. Install the plugin: from the Music Assistant community catalog (Marketplace) once listed, or manually (see [install](docs/install.md)). Then add it under Settings, Plugins.
 3. Either join a Govee light player to a playing Sendspin player or group, or pick a speaker under
    **Follow speaker** in the plugin's settings.
 

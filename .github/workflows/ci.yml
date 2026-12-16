@@ -31,3 +31,11 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -q
+
+  # The checks every release gets in the Music Assistant community catalog.
+  catalog:
+    name: Catalog checks
+    uses: music-assistant/community-catalog/.github/workflows/check-provider.yml@main
+    with:
+      folder: govee_lights_sync
+      channel: nightly
