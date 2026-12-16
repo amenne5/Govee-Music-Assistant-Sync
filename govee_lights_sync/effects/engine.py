@@ -32,6 +32,9 @@ RIPPLE_LIFE_S: Final = 0.9
 PUNCH_TAU_S: Final = (0.34, 0.16)  # kick tail at intensity 1 and 10
 SPARKLE_GAP_LIMITED_S: Final = 0.34  # at most 3 sparkles a second while flashing is limited
 BAND_RANGE: Final = 13  # bins 0..12 are musical (up to about 3.5 kHz)
+CAP_HOLD_S: Final = 0.30  # a peak cap stays put this long, then falls
+CAP_FALL_PER_S: Final = 0.9  # and falls this much of the bar's range per second
+CAP_AFTERGLOW: Final = 0.5  # how bright the cap's trail is compared with its height
 
 
 @dataclass(slots=True)
@@ -65,6 +68,8 @@ class _State:
     elapsed: float = 0.0
     started_us: int | None = None
     last_sparkle_s: float = -10.0
+    caps: list[float] = field(default_factory=list)
+    cap_hold: list[float] = field(default_factory=list)
 
 
 class EffectEngine:
@@ -132,17 +137,36 @@ class EffectEngine:
             level = max(level, st.punch * punch_share)
             for ripple in st.ripples:
                 level = max(level, ripple.amp * _ripple_profile(ripple.age, x, n))
-            if style.bands > 0:
+            white_cap = 0.0
+            if style.peak_caps:
+                bar = min(1.0, style.bands * amp * _band_at(frame, x, spread, smooth=False))
+                level = max(level, bar, CAP_AFTERGLOW * self._cap(i, bar, frame.dt))
+                white_cap = 0.35 * st.cap_hold[i] / CAP_HOLD_S
+            elif style.bands > 0:
                 level = max(level, style.bands * amp * _band_at(frame, x, spread))
             level = max(level, st.sparkles.get(i, 0.0))
             level = floor + (1.0 - floor) * min(1.0, level) if level > 0 or floor > 0 else 0.0
-            white = min(0.35, 0.3 * st.punch_white * level)
+            white = max(min(0.35, 0.3 * st.punch_white * level), white_cap if level > 0 else 0.0)
             if i in st.sparkles:
                 white = max(white, 0.4 * min(1.0, st.sparkles[i] * 2))
             color = colors.to_white(palette.at(st.hue + st.hue_jump + (x * 0.6 if spread else 0.0)), white)
             drive = (level * fade) ** GAMMA * scale  # brightness is a share of the light output
             out.append(_to8(color, drive))
         return out
+
+    def _cap(self, i: int, bar: float, dt: float) -> float:
+        """Track segment ``i``'s peak cap: it jumps up with the bar, holds, then falls slowly."""
+        st = self._state
+        if len(st.caps) != self.segments:
+            st.caps = [0.0] * self.segments
+            st.cap_hold = [0.0] * self.segments
+        if bar >= st.caps[i]:
+            st.caps[i], st.cap_hold[i] = bar, CAP_HOLD_S
+        elif st.cap_hold[i] > 0:
+            st.cap_hold[i] = max(0.0, st.cap_hold[i] - dt)
+        else:
+            st.caps[i] = max(bar, st.caps[i] - CAP_FALL_PER_S * dt)
+        return st.caps[i]
 
     def _advance(self, frame: Frame, style: Style, amp: float, now_s: float, spread: bool) -> None:
         st, cfg = self._state, self.settings
@@ -205,13 +229,15 @@ def frame_loudness(frame: Frame) -> float:
     return float(max(0.0, min(1.0, frame.loudness)) ** 1.3)
 
 
-def _band_at(frame: Frame, x: float, spread: bool) -> float:
+def _band_at(frame: Frame, x: float, spread: bool, *, smooth: bool = True) -> float:
     bands = frame.bands[:BAND_RANGE]
     if not bands:
         return 0.0
     if not spread:
         return sum(bands) / len(bands)
     pos = x * (len(bands) - 1)
+    if not smooth:
+        return bands[round(pos)]  # one bar per segment, no blending between neighbours
     lo = int(pos)
     hi = min(lo + 1, len(bands) - 1)
     return bands[lo] + (bands[hi] - bands[lo]) * (pos - lo)

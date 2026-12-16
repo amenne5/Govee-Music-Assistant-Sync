@@ -21,6 +21,7 @@ class Style:
     kick_step: float  # palette positions the colours jump on every kick
     flashing: bool  # strong flashing: kept off the first run and labelled in the list
     every_beat: bool = False  # punch on every beat, not only on kicks
+    peak_caps: bool = False  # bars keep a slowly falling peak marker, like a Winamp analyzer
 
 
 STYLES: Final[dict[str, Style]] = {
@@ -30,6 +31,8 @@ STYLES: Final[dict[str, Style]] = {
                      (0.35, 0.60), 0.0, 0.0, 0.0, 0.0, 0.015, 0.0, False),
     "spectrum": Style("Spectrum", "Each part of the strip shows a part of the sound.",
                       (0.06, 0.18), 0.0, 0.0, 1.0, 0.0, 0.02, 0.0, False),
+    "winamp": Style("Winamp bars", "Every segment is a spectrum bar, bass to treble, with peak caps that fall slowly.",
+                    (0.0, 0.0), 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, False, peak_caps=True),
     "energetic": Style("Energetic", "Dark between hits, bursts from the middle on the kick, sparkles on the highs.",
                        (0.05, 0.30), 0.85, 1.00, 0.0, 0.50, 0.08, 0.25, False),
     "party": Style("Party", "Fast color changes with punchy hits.",

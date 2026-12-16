@@ -18,7 +18,9 @@ is a large share of the recent biggest rise, with a 130 ms refractory period.
 
 ## Styles
 
-Smooth, Ambient and Spectrum are calm. Energetic and Party react strongly but keep the strip dark
+Smooth, Ambient and Spectrum are calm. Winamp bars is a classic analyzer: every segment is one
+bar from bass to treble, and each bar keeps a peak cap that holds for about 0.3 s, then fades slowly.
+It works best with the layout "Along the strip" on a segmented light. Energetic and Party react strongly but keep the strip dark
 between hits. Kick and Flashing flash on every hit and are labelled "strong flashing".
 
 ## Safety

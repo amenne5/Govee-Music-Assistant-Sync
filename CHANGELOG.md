@@ -7,6 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ### Added
 - `haos-install.sh uninstall` removes the plugin from the Music Assistant app and stops the watcher.
+- Winamp bars style: one spectrum bar per segment, bass to treble, with slowly falling peak caps.
 
 ### Changed
 - Install guide fetches the script from the release tag, and explains installing once and turning Protection mode back on (the watcher is optional).

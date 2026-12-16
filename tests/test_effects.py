@@ -240,3 +240,30 @@ def test_plain_grey_cover_stays_white_and_grey() -> None:
     assert len(palette) == 2
     assert all(max(c) - min(c) < 0.01 for c in palette)
     assert from_album({}) == list(FALLBACK)
+
+
+def test_winamp_bars_follow_bands_and_caps_fall_slowly() -> None:
+    """Winamp bars: each segment is one band, and a peak cap lingers after the bar drops."""
+    engine = EffectEngine(15, seed=1)
+    engine.configure(settings(style="winamp", layout="strip", limit_flashing=False))
+    bass_only = [QUIET] * 17
+    bass_only[0:3] = [LOUD] * 3
+    for t in range(0, 1_000_000, FRAME_US):
+        engine.signals.push_spectrum(bass_only, t)
+        frame = engine.render(t)
+    # bass at one end is bright, treble at the other is dark
+    assert max(frame[0]) > 3 * max(frame[-1])
+    # the bass stops: the bar falls quickly, but the cap's glow is still there shortly after
+    quiet = [QUIET] * 17
+    t = 1_000_000
+    for _ in range(4):
+        engine.signals.push_spectrum(quiet, t)
+        frame = engine.render(t)
+        t += FRAME_US
+    assert max(frame[0]) > 0
+    # and it is gone after a couple of seconds
+    for _ in range(60):
+        engine.signals.push_spectrum(quiet, t)
+        frame = engine.render(t)
+        t += FRAME_US
+    assert max(frame[0]) < 30
