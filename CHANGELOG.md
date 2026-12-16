@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+### Added
+- `haos-install.sh uninstall` removes the plugin from the Music Assistant app and stops the watcher.
+
+### Changed
+- Install guide fetches the script from the release tag, and explains installing once and turning Protection mode back on (the watcher is optional).
+
 ## [0.1.0] - 2026-12-15
 
 First release.

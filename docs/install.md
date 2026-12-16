@@ -62,17 +62,21 @@ steps below set that up once and keep it going.
    Apps repository). In its Configuration, set `ssh.username` to `root` and add your public key to
    `ssh.authorized_keys` (or set a password). If the official **Terminal & SSH** app is running, stop it,
    because both use port 22.
-2. On the app's Info tab, turn **Protection mode** off. This is what gives it access to Docker. You can turn it
-   back on after installing, but the watcher in step 4 needs it off to keep working.
+2. On the app's Info tab, turn **Protection mode** off. This is what gives it access to Docker, which the
+   install script needs. If you only want a one-off install, skip step 4, run step 3, and then turn Protection
+   mode back on. The plugin then stays until Music Assistant is next updated or recreated, which removes it;
+   to get it back, turn Protection mode off and run the install again. The watcher in step 4 is optional, but
+   it needs Protection mode to stay off.
 3. Open the web terminal (or `ssh root@homeassistant.local`) and run:
 
    ```
    mkdir -p /share/govee
-   curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/main/scripts/haos-install.sh -o /share/govee/haos-install.sh
+   curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/v0.1.0/scripts/haos-install.sh -o /share/govee/haos-install.sh
    bash /share/govee/haos-install.sh install
    ```
 
-   This fetches the latest release, copies it into the Music Assistant container, and restarts the app.
+   The script is fetched from the `v0.1.0` release, the version that was tested, rather than from `main`. It
+   fetches the latest release, copies it into the Music Assistant container, and restarts the app.
 4. To have the plugin put back after updates, add this line under **init_commands** in the Advanced SSH app's
    Configuration, then restart that app:
 
@@ -87,6 +91,10 @@ To update to the newest release, run `bash /share/govee/haos-install.sh install`
 the version that was last installed. To install a specific release or branch instead, put `GOVEE_REF=<ref>` in
 front of the install command, for example `GOVEE_REF=v0.1.0 bash /share/govee/haos-install.sh install` or
 `GOVEE_REF=main` for the latest untested code.
+
+To remove the plugin, run `bash /share/govee/haos-install.sh uninstall`. It stops the watcher, deletes the plugin
+from the Music Assistant container and restarts the app. If you added the `watch` line to **init_commands**,
+delete that line as well, then turn Protection mode back on.
 
 The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
 the lights, but a light that is already set up keeps working. See Networking below.

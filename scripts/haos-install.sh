@@ -4,6 +4,7 @@
 #
 #   haos-install.sh install   copy the plugin into the app now and restart it
 #   haos-install.sh watch     keep checking, and put the plugin back after an app update or restart
+#   haos-install.sh uninstall stop the watcher, remove the plugin from the app and restart it
 #
 # Installs the newest release (vX.Y.Z tag). Set GOVEE_REF to install another tag or a branch, such as
 # main. The watcher re-copies whatever the last install fetched; it does not update the plugin by itself.
@@ -96,5 +97,18 @@ case "${1:-install}" in
       fi
     done
     ;;
-  *) echo "usage: $0 install|watch"; exit 2 ;;
+  uninstall)
+    # Stop any running watcher first, so it cannot put the plugin back. Its pattern does not match this command.
+    pkill -f 'haos-install.sh watch' 2>/dev/null
+    C=$(container)
+    if [ -n "$C" ]; then
+      d=$(dest) && docker exec "$C" rm -rf "$d/govee_lights_sync"
+      docker restart "$C" >/dev/null || echo "Could not restart $C"
+    else
+      echo "Music Assistant is not running; nothing to remove from it."
+    fi
+    rm -rf "$SRC" /share/govee/watch.log
+    echo "Removed the plugin and stopped the watcher. If you added the watch line to init_commands, delete it too."
+    ;;
+  *) echo "usage: $0 install|watch|uninstall"; exit 2 ;;
 esac
