@@ -13,9 +13,8 @@ This plugin makes your <a href="https://www.govee.com/" target="_blank" rel="noo
 
 ## Features
 
-- Lights change with the music: they breathe with the loudness, punch on every kick, send a ripple out from the middle and sparkle on the high notes
-- Seven styles from calm to wild: Smooth, Ambient, Spectrum, Energetic, Party, Kick and Flashing
-- Ready-made presets (Chill, Party, Rock / EDM, Acoustic, Focus) and four custom presets you can name and set up yourself
+- Six effects from calm to wild, each with its own look: Glow, Spectrum bars, Pulse, Comets, Party and Strobe
+- With more than one light, each light can run its own effect
 - Colours from the album cover, a warm, cool or rainbow set, or your own colours
 - Segmented strips can show a different part of the sound along their length, or act as one
 - Flash limiter, on by default
@@ -34,16 +33,15 @@ Music Assistant has to be on the same network as the lights, and UDP multicast m
 
 ### Settings
 
-- <b>Preset.</b> A ready-made look. Choose Manual to set the style yourself.
-- <b>Style.</b> Smooth, Ambient, Spectrum, Energetic, Party, Kick or Flashing.
+- <b>Effect.</b> Glow, Spectrum bars, Pulse, Comets, Party or Strobe. With two or more lights, an <b>Effect on</b> setting per light lets each one run its own effect.
 - <b>Intensity.</b> From 1 (gentle) to 10 (dramatic).
 - <b>Brightness.</b> Overall brightness.
 - <b>Colors.</b> Album art, Warm, Cool, Rainbow or Custom.
 - <b>Limit flashing.</b> On by default. Keeps big brightness changes to three a second or fewer and never goes fully dark.
-- <b>Advanced:</b> layout across the strip, light latency (how far ahead of the audio the lights are rendered, `300` ms by default), update rate, reverse direction, and a **Test lights** button that shows a short pattern so you can check the order of the segments.
+- <b>Advanced:</b> layout across the strip, reverse direction, light latency (how far ahead of the audio the lights are rendered, `300` ms by default), update rate, and a **Test lights** button that shows a short pattern so you can check the order of the segments.
 
 > [!CAUTION]
-> Some styles, Kick and Flashing in particular, produce rapid flashing. Keep **Limit flashing** on, and avoid those styles, if you or anyone present is sensitive to flashing lights.
+> Strobe, and to a lesser degree Pulse, produce rapid flashing. Keep **Limit flashing** on, and avoid Strobe, if you or anyone present is sensitive to flashing lights.
 
 ## Known Issues / Notes
 

@@ -1,0 +1,65 @@
+"""Tests for the settings screen."""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("music_assistant_models")
+
+from govee_lights_sync.entries import build  # noqa: E402
+from govee_lights_sync.lan import GoveeDevice  # noqa: E402
+
+STRIP = GoveeDevice("10.0.0.46", "AA:BB:CC:DD:EE:FF:00:11", "H61C5")
+LAMP = GoveeDevice("10.0.0.47", "", "H6008")
+
+
+def keys(entries: tuple) -> list[str]:
+    """Return the keys of the entries that are shown."""
+    return [e.key for e in entries if not e.hidden]
+
+
+def test_first_screen_is_short() -> None:
+    """The first screen holds at most eight settings, plus the notice."""
+    entries = build([STRIP])
+    basic = [e.key for e in entries if not e.advanced and not e.hidden and e.key != "photosensitivity"]
+    assert basic == ["lights", "follow_player", "style", "colors", "intensity", "brightness", "limit_flashing"]
+    advanced = [e.key for e in entries if e.advanced]
+    assert advanced == ["layout", "reverse", "latency_ms", "update_rate", "test_lights"]
+
+
+def test_every_entry_has_a_label() -> None:
+    """Every entry has a label from strings.json."""
+    for entry in build([STRIP, LAMP]):
+        assert entry.label
+    assert next(e for e in build() if e.key == "style").label == "Effect"
+
+
+def test_each_light_gets_its_own_effect_when_there_are_two() -> None:
+    """With two lights, each can have its own effect, right below Effect."""
+    shown = keys(build([STRIP, LAMP]))
+    assert shown[shown.index("style") + 1 : shown.index("colors")] == ["effect_aabbccddeeff0011", "effect_100047"]
+    labels = {e.key: e.label for e in build([STRIP, LAMP])}
+    assert labels["effect_100047"] == "Effect on H6008 (10.0.0.47)"
+    options = next(e for e in build([STRIP, LAMP]) if e.key == "effect_100047").options
+    assert options[0].title == "Same as Effect"
+    assert len(options) == 7
+
+
+def test_one_light_has_no_light_effects() -> None:
+    """A single light (or a single chosen light) has nothing to pick separately."""
+    assert not [k for k in keys(build([STRIP])) if k.startswith("effect_")]
+    chosen = {"lights": ["10.0.0.47"]}.get
+    assert not [k for k in keys(build([STRIP, LAMP], chosen)) if k.startswith("effect_")]
+
+
+def test_custom_colors_only_show_for_custom() -> None:
+    """Custom colors only show when Colors is Custom."""
+    assert "custom_colors" not in keys(build([STRIP]))
+    assert "custom_colors" in keys(build([STRIP], {"colors": "custom"}.get))
+
+
+def test_no_presets_left() -> None:
+    """The preset list and the custom slots are gone."""
+    all_keys = [e.key for e in build([STRIP, LAMP])]
+    assert "preset" not in all_keys
+    assert not [k for k in all_keys if k.startswith("custom") and k != "custom_colors"]

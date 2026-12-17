@@ -1,83 +1,63 @@
 {
   "config_entries": {
     "photosensitivity": {
-      "label": "Some styles flash brightly and quickly. This can trigger seizures in people with photosensitive epilepsy. Keep \"Limit flashing\" on if anyone nearby may be sensitive."
+      "label": "Strobe flashes brightly and quickly, which can trigger seizures in people with photosensitive epilepsy. Keep \"Limit flashing\" on if anyone nearby may be sensitive."
     },
     "lights": {
       "label": "Lights",
-      "description": "Which Govee lights to use. Leave empty to use every light that is found. LAN Control must be on for each light in the Govee Home app. Changing this reloads the plugin."
+      "description": "Which Govee lights to use. Leave empty to use every light that is found. Turn on LAN Control for each light in the Govee Home app. Changing this reloads the plugin."
     },
     "follow_player": {
       "label": "Follow speaker",
-      "description": "Make the lights react to the music of this speaker without adding them to its group, so the speaker keeps its own DSP / EQ and the queue is never touched. Change it any time to point the lights at another speaker. Choose None to use the lights as a group member instead. Beats and album-art colors work the same as for a grouped light."
-    },
-    "preset": {
-      "label": "Preset",
-      "description": "Pick a ready-made look (Chill, Party, Rock / EDM, Acoustic, Focus) or one of your four custom presets, and switch whenever the music changes. Manual uses the style, intensity, brightness and colors shown below. To edit a custom preset, choose it and change its settings; rename it in its Name field."
+      "description": "The lights react to this speaker's music without joining its group, so the speaker keeps its own DSP and queue. Choose None to add the lights to a group instead."
     },
     "style": {
-      "label": "Style",
-      "description": "Smooth: gentle glow that follows the loudness. Ambient: very slow and low contrast. Spectrum: each part of the strip shows a part of the sound. Energetic: dark between hits, bursts on the kick, sparkles on the highs. Party: fast color changes with punchy hits. Kick and Flashing flash strongly on every hit."
+      "label": "Effect",
+      "description": "Glow: slow color waves, calm. Spectrum bars: each segment is a bar of the sound, bass to treble. Pulse: dark between hits, kicks burst out from the middle. Comets: each kick fires a comet down the strip. Party: color blocks swap on every kick. Strobe: a hard flash on every beat."
+    },
+    "light_effect": {
+      "label": "Effect on {light}",
+      "description": "Give this light its own effect, or keep it the same as Effect. Colors, intensity and brightness are shared."
+    },
+    "colors": {
+      "label": "Colors",
+      "description": "Album art follows the cover that is playing. Warm, Cool and Rainbow are ready-made sets. Custom lets you pick your own."
+    },
+    "custom_colors": {
+      "label": "Custom colors",
+      "description": "Used in this order. Pick two or more."
     },
     "intensity": {
       "label": "Intensity (1 gentle, 10 dramatic)",
-      "description": "How hard the lights react within the chosen style. It never raises the flash rate above what \"Limit flashing\" allows."
+      "description": "How hard and how fast the lights react within the effect."
     },
     "brightness": {
       "label": "Brightness",
       "description": "Overall brightness of the lights (5-100)."
     },
-    "colors": {
-      "label": "Colors",
-      "description": "Preset's own colors uses the colors of the chosen preset (album art when Manual). Pick anything else to override the preset's colors. Album art follows the cover that is playing; Warm, Cool and Rainbow are ready-made sets; Custom lets you pick your own. Custom presets keep their own colors."
-    },
-    "custom_colors": {
-      "label": "Custom colors",
-      "description": "The colors the effects use, in this order. Pick two or more for the best effect."
-    },
     "limit_flashing": {
       "label": "Limit flashing",
-      "description": "Keeps big brightness changes to three a second or fewer and never goes fully dark. Strong styles still work, but softer."
+      "description": "At most three big flashes a second, and the lights never go fully dark. Strobe and Pulse still work, but softer."
     },
     "layout": {
-      "label": "Layout across the strip",
-      "description": "Along the strip: each stretch shows its own part of the sound. All segments together: the whole light does the same, best for a strip you cannot see all of. Repeating pattern: a short version repeats every five segments."
-    },
-    "latency_ms": {
-      "label": "Light latency (ms)",
-      "description": "How far ahead of the audio the lights are rendered, to offset the delay of the network and the light. Raise it if the lights lag the music, lower it if they run ahead."
-    },
-    "update_rate": {
-      "label": "Update rate",
-      "description": "How often color updates are sent to each light. Fast looks best; if a light skips or sticks, choose Balanced or Safe."
+      "label": "Layout",
+      "description": "Along the strip: each part of the strip shows its own part of the effect. All segments together: the whole light does the same, best for a strip you cannot see all of. Repeating pattern: a short version repeats every five segments."
     },
     "reverse": {
       "label": "Reverse direction",
-      "description": "Flip the strip end to end, for effects that move or differ along it."
+      "description": "Flip the strip end to end."
+    },
+    "latency_ms": {
+      "label": "Light latency (ms)",
+      "description": "How far ahead of the audio the lights are drawn, to make up for the network and the light. Raise it if the lights lag the music, lower it if they run ahead."
+    },
+    "update_rate": {
+      "label": "Update rate",
+      "description": "How often colors are sent to each light. If a light skips or sticks, choose Balanced or Safe."
     },
     "test_lights": {
       "label": "Test lights",
       "description": "Show a short test pattern on every light that is not playing music: a white dot walks along the strip, then red, green and blue thirds."
-    },
-    "slot_name": {
-      "label": "Custom {n}: name",
-      "description": "What this preset is called in the Preset list. The new name shows after you save and reopen the settings."
-    },
-    "slot_style": {
-      "label": "Custom {n}: style"
-    },
-    "slot_intensity": {
-      "label": "Custom {n}: intensity (1 gentle, 10 dramatic)"
-    },
-    "slot_brightness": {
-      "label": "Custom {n}: brightness"
-    },
-    "slot_colors": {
-      "label": "Custom {n}: colors"
-    },
-    "slot_custom_colors": {
-      "label": "Custom {n}: custom colors",
-      "description": "The colors this preset uses, in order."
     }
   },
   "manifest": {

@@ -18,7 +18,7 @@ from music_assistant.models.plugin import PluginProvider
 
 from . import config as conf
 from .bridge import GoveeBridgeManager
-from .entries import build
+from .entries import build, light_id, used_lights
 from .lan import GoveeDevice, GoveeLanClient
 from .targets import GoveeLanTarget
 
@@ -49,10 +49,23 @@ class GoveeLightsSyncProvider(PluginProvider):
         self._devices: list[GoveeDevice] = []
         self._targets: list[GoveeLanTarget] = []
 
+    def _get(self, key: str) -> object:
+        """
+        Return a saved setting.
+
+        A light's own effect only has a settings entry once the light has been found, which is
+        after the config was built at load; until then its value is read from storage.
+        """
+        if key in self.config.values:
+            return self.config.get_value(key)
+        return self.mass.config.get_raw_provider_config_value(self.instance_id, key)
+
     @property
     def settings(self) -> conf.Settings:
         """Return the current settings."""
-        return conf.read(self.config.get_value)
+        driven = [t.device for t in self._targets] or used_lights(self._devices, self._get)
+        lights = tuple(light_id(d) for d in driven)
+        return conf.read(self._get, lights)
 
     def _speakers(self) -> list[tuple[str, str]]:
         """Return the (id, name) of the speakers the lights can follow: not lights or displays."""
@@ -71,7 +84,8 @@ class GoveeLightsSyncProvider(PluginProvider):
 
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return the settings screen, with the lights found so far as the choices for Lights."""
-        return build(self._devices, self.config.get_value, self._speakers())
+        driven = [t.device for t in self._targets] if self._targets else None
+        return build(self._devices, self._get, self._speakers(), driven)
 
     async def loaded_in_mass(self) -> None:
         """Find the lights and set up a light player for each."""
@@ -151,8 +165,8 @@ class GoveeLightsSyncProvider(PluginProvider):
 
     async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
         """Apply setting changes in place where possible; anything else reloads."""
-        live = {f"values/{key}" for key in conf.LIVE_KEYS}
-        if changed_keys and changed_keys <= live and self._bridge_manager:
+        live = all(key.startswith("values/") and conf.is_live(key.removeprefix("values/")) for key in changed_keys)
+        if changed_keys and live and self._bridge_manager:
             self.config = config
             settings = self.settings
             self._bridge_manager.apply_settings(settings)
