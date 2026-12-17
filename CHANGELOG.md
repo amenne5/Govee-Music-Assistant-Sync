@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+### Changed
+- Install guide leads with the Marketplace now that the plugin is in the community catalog; installing by hand is kept short, for testing branches.
+
 ## [0.1.1] - 2026-12-16
 
 ### Added
