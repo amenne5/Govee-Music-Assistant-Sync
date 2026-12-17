@@ -12,9 +12,9 @@ plugin builds on, and it will not load there.
 ## How it works
 
 Each Govee light shows up in Music Assistant as a virtual light player. Join it to a Sendspin player
-or group and the light follows the music: a slow glow that breathes with the loudness, a punch on
-every kick, a ripple that travels out from the middle, sparkles on the highs. The effects are built
-for this plugin; see [how the effects work](docs/effects.md).
+or group and the light follows the music with one of six effects, each with its own look: Glow, Spectrum
+bars, Pulse, Comets, Party and Strobe. With more than one light, each light can run its own effect.
+The effects are built for this plugin; see [how the effects work](docs/effects.md).
 
 You can also leave the lights out of any group and set **Follow speaker** instead. The lights then react to
 whatever that speaker plays, and the speaker keeps its own DSP and EQ because nothing joins its group. Plugin
@@ -42,18 +42,18 @@ Everyday settings:
 |---|---|
 | Lights | Which lights to use. Empty means every light that is found. |
 | Follow speaker | React to this speaker without joining its group. None means the lights are used as a group member. |
-| Preset | A ready-made look (Chill, Party, Rock / EDM, Acoustic, Focus), Manual, or one of four renameable custom presets. |
-| Style | Smooth, Ambient, Spectrum, Energetic, Party, Kick, Flashing (calm to wild). |
+| Effect | Glow, Spectrum bars, Pulse, Comets, Party or Strobe (calm to wild). |
+| Effect on (each light) | Shown when there are two or more lights: give a light its own effect, or keep it the same as Effect. |
+| Colors | Album art, Warm, Cool, Rainbow, or Custom (then pick your own colors). |
 | Intensity | 1 gentle to 10 dramatic. Never raises the flash rate above the flash limit. |
 | Brightness | Overall brightness. |
-| Colors | Album art, Warm, Cool, Rainbow, or Custom (then pick your own colors). |
 | Limit flashing | On by default. At most three full flashes a second, and the strip never goes fully dark. |
 
-Advanced settings: Layout across the strip (along the strip, all segments together, repeating
-pattern), Light latency, Update rate, Reverse direction, and a **Test lights** button that shows a
+Advanced settings: Layout (along the strip, all segments together, repeating pattern), Reverse
+direction, Light latency, Update rate, and a **Test lights** button that shows a
 short pattern so you can check the order of the segments.
 
-Kick and Flashing flash strongly. Some styles can trigger seizures in people with photosensitive
+Strobe flashes strongly, and Pulse less so. Flashing lights can trigger seizures in people with photosensitive
 epilepsy, so leave Limit flashing on if anyone nearby may be sensitive.
 
 ## Known limits
@@ -75,7 +75,7 @@ tested on their own. `provider.py`, `bridge.py` and `entries.py` need a Music As
 
 ```
 govee_lights_sync/
-  effects/    the effects engine: signals, layers, styles, colors, flash limiter
+  effects/    the effects engine: signals, effects, colors, flash limiter
   lan/        Govee LAN protocol messages and the async client
   bridge.py   Sendspin glue: features in, frames out
   provider.py, entries.py, config.py, targets.py, devices.py, testpattern.py

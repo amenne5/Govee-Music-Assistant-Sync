@@ -1,4 +1,10 @@
-"""Styles: how the layers are mixed. Ordered from calm to wild."""
+"""
+The effects: six looks that each move in their own way. Ordered from calm to wild.
+
+Every effect is a handful of numbers that the engine mixes, plus a ``kind`` for the ones that draw
+something the others do not (spectrum bars with peak caps, comets that run along the strip, color
+blocks). Each one should be easy to tell apart from the others with the sound off.
+"""
 
 from __future__ import annotations
 
@@ -8,35 +14,79 @@ from typing import Final
 
 @dataclass(frozen=True, slots=True)
 class Style:
-    """The mix of layers that makes one style."""
+    """One effect."""
 
     title: str
     help: str
-    base: tuple[float, float]  # brightness of the breathing base at silence and at full loudness
+    base: tuple[float, float]  # brightness of the base at silence and at full loudness
     punch: float  # how hard a kick lifts the whole strip
-    ripple: float  # how bright the pulse that travels out from the middle is
-    bands: float  # how much the spectrum bars show
-    sparkle: float  # how bright the high-frequency sparkles are
-    hue_speed: float  # palette positions per second the colours drift
-    kick_step: float  # palette positions the colours jump on every kick
-    flashing: bool  # strong flashing: kept off the first run and labelled in the list
-    every_beat: bool = False  # punch on every beat, not only on kicks
+    punch_tau: tuple[float, float]  # how long a kick's tail lasts at intensity 1 and 10 (seconds)
+    ripple: float  # brightness of the pulse that travels out from the middle on a kick
+    sparkle: float  # brightness of the high-frequency sparkles
+    hue_speed: float  # palette positions per second the colors drift
+    kick_step: float  # palette positions the colors jump on every kick
+    spread: float  # share of the palette shown from one end of the strip to the other
+    sway: float = 0.15  # how much the base rolls along the strip, slowly
+    swell: bool = False  # kicks add to the base instead of lifting the strip to a level
+    flash_white: float = 0.3  # how far a kick's peak goes toward white
+    flashing: bool = False  # strong flashing: labelled in the list, never the default
+    every_beat: bool = False  # punch on every beat, not only on strong kicks
+    kind: str = "wash"  # wash, bars, comets or blocks
 
 
 STYLES: Final[dict[str, Style]] = {
-    "smooth": Style("Smooth", "Gentle glow that follows the loudness, colors drift slowly.",
-                    (0.40, 0.85), 0.20, 0.0, 0.0, 0.0, 0.03, 0.0, False),
-    "ambient": Style("Ambient", "Very slow and low contrast, for relaxed listening.",
-                     (0.35, 0.60), 0.0, 0.0, 0.0, 0.0, 0.015, 0.0, False),
-    "spectrum": Style("Spectrum", "Each part of the strip shows a part of the sound.",
-                      (0.06, 0.18), 0.0, 0.0, 1.0, 0.0, 0.02, 0.0, False),
-    "energetic": Style("Energetic", "Dark between hits, bursts from the middle on the kick, sparkles on the highs.",
-                       (0.05, 0.30), 0.85, 1.00, 0.0, 0.50, 0.08, 0.25, False),
-    "party": Style("Party", "Fast color changes with punchy hits.",
-                   (0.10, 0.40), 0.75, 0.80, 0.0, 0.60, 0.10, 0.50, False),
-    "kick": Style("Kick (strong flashing)", "Almost dark, with a big flash on every kick.",
-                  (0.0, 0.0), 1.00, 0.90, 0.0, 0.0, 0.03, 0.15, True),
-    "flashing": Style("Flashing (strong flashing)", "A full-strip flash on every beat.",
-                      (0.0, 0.05), 1.00, 0.0, 0.0, 0.0, 0.0, 0.33, True, every_beat=True),
+    "glow": Style(
+        "Glow",
+        "Slow color waves that breathe with the music. Calm, never flashes.",
+        base=(0.30, 0.90), punch=0.30, punch_tau=(0.9, 0.5), ripple=0.0, sparkle=0.0,
+        hue_speed=0.08, kick_step=0.0, spread=0.5, sway=0.35, swell=True,
+    ),
+    "spectrum": Style(
+        "Spectrum bars",
+        "Every segment is a bar of the sound, bass at one end and treble at the other, "
+        "with peak caps that fall slowly.",
+        base=(0.0, 0.0), punch=0.0, punch_tau=(0.3, 0.2), ripple=0.0, sparkle=0.0,
+        hue_speed=0.01, kick_step=0.0, spread=0.75, sway=0.0, kind="bars",
+    ),
+    "pulse": Style(
+        "Pulse",
+        "Dark between hits; every kick bursts out from the middle and the highs sparkle.",
+        base=(0.05, 0.30), punch=0.85, punch_tau=(0.34, 0.16), ripple=1.0, sparkle=0.5,
+        hue_speed=0.08, kick_step=0.25, spread=0.3,
+    ),
+    "comets": Style(
+        "Comets",
+        "Every kick fires a comet of the next color down the strip, from alternating ends.",
+        base=(0.03, 0.15), punch=0.9, punch_tau=(0.40, 0.20), ripple=0.0, sparkle=0.0,
+        hue_speed=0.03, kick_step=1.0, spread=0.3, flash_white=0.0, kind="comets",
+    ),
+    "party": Style(
+        "Party",
+        "Blocks of different colors that swap places on every kick and pump with the beat.",
+        base=(0.35, 0.65), punch=0.9, punch_tau=(0.30, 0.15), ripple=0.0, sparkle=0.6,
+        hue_speed=0.05, kick_step=1.0, spread=0.0, flash_white=0.15, kind="blocks",
+    ),
+    "strobe": Style(
+        "Strobe (strong flashing)",
+        "Dark, with a hard full-strip flash on every beat.",
+        base=(0.0, 0.04), punch=1.0, punch_tau=(0.22, 0.10), ripple=0.0, sparkle=0.0,
+        hue_speed=0.0, kick_step=0.33, spread=0.0, flash_white=0.6, flashing=True, every_beat=True,
+    ),
 }
-DEFAULT_STYLE: Final = "smooth"
+DEFAULT_STYLE: Final = "glow"
+
+# the styles of earlier versions, so saved settings keep a close look after an update
+OLD_STYLES: Final[dict[str, str]] = {
+    "smooth": "glow",
+    "ambient": "glow",
+    "winamp": "spectrum",
+    "energetic": "pulse",
+    "kick": "strobe",
+    "flashing": "strobe",
+}
+
+
+def resolve(name: str) -> str:
+    """Return the effect for a saved name: itself, its successor, or the default."""
+    name = OLD_STYLES.get(name, name)
+    return name if name in STYLES else DEFAULT_STYLE

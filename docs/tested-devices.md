@@ -21,6 +21,6 @@ untested.
 3. Press **Test lights**. A white dot should walk along the strip, then red, green and blue thirds
    should show. If the dot does not move, the model does not take segment streaming; if it skips or
    wraps early, adjust the segment count.
-4. Play music with each Style for a few minutes and check the timing with Light latency.
+4. Play music with each Effect for a few minutes and check the timing with Light latency.
 5. Open an issue or pull request with the model number, the segment count, and what worked. Then
    mark it tested in `govee_lights_sync/devices.py` and add it to the table above.

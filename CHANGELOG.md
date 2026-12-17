@@ -6,12 +6,16 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 ## [Unreleased]
 
 ### Added
+- Each light can have its own effect ("Effect on ..." appears when there are two or more lights).
+- Two new effects: Comets (each kick fires a comet down the strip from alternating ends) and Spectrum bars with falling peak caps.
 - `haos-install.sh uninstall` removes the plugin from the Music Assistant app and stops the watcher.
 
 ### Fixed
 - Adding the plugin failed on Music Assistant 2.11 (`'Player' object has no attribute 'display_name'`); the speaker list now uses the player's name.
 
 ### Changed
+- Fewer, more distinct effects: Glow, Spectrum bars, Pulse, Comets, Party and Strobe replace the seven old styles. Saved styles map to the closest new effect (Smooth and Ambient become Glow, Energetic becomes Pulse, Kick and Flashing become Strobe).
+- Settings screen cleaned up: seven everyday settings, the rest under Advanced. Presets and the four custom presets are gone; Colors no longer has a "Preset's own colors" choice.
 - Follow speaker runs the audio analysis in a worker thread, so it no longer holds Music Assistant's event loop.
 - Install guide fetches the script from the release tag, and explains installing once and turning Protection mode back on (the watcher is optional).
 

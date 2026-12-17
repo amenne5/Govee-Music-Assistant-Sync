@@ -25,7 +25,7 @@ player or group makes it react to the visualizer stream.
 
 **Where it differs from `hue_entertainment`, and why:** it has its own effects engine
 (`effects/`) and does not use `sendspin_lights.analyzer.AudioAnalyzer`. <!-- Say in your own words why:
-presets, a flash limiter, a layout across 15 segments, a custom colour list. Be ready to be asked
+six effects with a per-light choice, a flash limiter, a layout across 15 segments, a custom colour list. Be ready to be asked
 whether these belong in the shared analyzer, or whether you should use it as is. -->
 
 **Related issue:** <link to the feature request discussion>

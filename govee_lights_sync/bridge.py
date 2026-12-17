@@ -235,7 +235,9 @@ class GoveeBridge:
 
     def apply_settings(self, settings: Settings) -> None:
         """Apply new settings without restarting the bridge."""
-        self._engine.configure(settings.effect)
+        device = getattr(self.target, "device", None)
+        ids = (device.device_id, device.ip) if device is not None else ()
+        self._engine.configure(settings.effect_for(*ids))
         self._latency_us = settings.latency_ms * 1000
         if self._tap is not None:
             self._tap.set_player(settings.follow_player)

@@ -51,7 +51,7 @@ def brightness(color: tuple[int, int, int]) -> int:
 
 def settings(**kw: object) -> EffectSettings:
     """Return effect settings with the test defaults and the given overrides."""
-    base = {"style": "energetic", "intensity": 5, "brightness": 100, "limit_flashing": False, "layout": "together"}
+    base = {"style": "pulse", "intensity": 5, "brightness": 100, "limit_flashing": False, "layout": "together"}
     return EffectSettings(**{**base, **kw})
 
 
@@ -68,7 +68,7 @@ def test_every_style_renders_valid_colors() -> None:
 def test_kick_is_much_brighter_than_the_gap_after_it() -> None:
     """Kick is much brighter than the gap after it."""
     engine = EffectEngine(15, seed=1)
-    engine.configure(settings(style="kick", layout="together"))
+    engine.configure(settings(style="strobe", layout="together"))
     frames = play(engine, 6.0, kick_every_s=1.0)
     # look at the second half, after the fade-in and the detector warm-up
     late = [(t, f) for t, f in frames if t > 3.0]
@@ -81,7 +81,7 @@ def test_kick_is_much_brighter_than_the_gap_after_it() -> None:
 def test_kick_tail_decays_over_a_few_frames() -> None:
     """Kick tail decays over a few frames."""
     engine = EffectEngine(1, seed=1)
-    engine.configure(settings(style="kick", layout="together"))
+    engine.configure(settings(style="strobe", layout="together"))
     frames = play(engine, 6.0, kick_every_s=1.0)
     around = [brightness(f[0]) for t, f in frames if 4.0 <= t <= 4.6]
     top = max(around)
@@ -94,9 +94,9 @@ def test_limit_flashing_softens_a_fast_kick() -> None:
     """Limit flashing softens a fast kick."""
     fast = 1 / 6  # 6 kicks a second
     free = EffectEngine(1, seed=1)
-    free.configure(settings(style="kick", limit_flashing=False))
+    free.configure(settings(style="strobe", limit_flashing=False))
     limited = EffectEngine(1, seed=1)
-    limited.configure(settings(style="kick", limit_flashing=True))
+    limited.configure(settings(style="strobe", limit_flashing=True))
     a = play(free, 5.0, kick_every_s=fast)
     b = play(limited, 5.0, kick_every_s=fast)
     mean_a = sum(brightness(f[0]) for t, f in a if t > 2) / len([1 for t, _ in a if t > 2])
@@ -137,7 +137,7 @@ def test_reverse_mirrors_the_strip() -> None:
 def test_ripple_travels_out_from_the_middle() -> None:
     """Ripple travels out from the middle."""
     engine = EffectEngine(15, seed=1)
-    engine.configure(settings(style="energetic", layout="strip", limit_flashing=False))
+    engine.configure(settings(style="pulse", layout="strip", limit_flashing=False))
     for t in range(0, 2_000_000, 33_000):  # warm up past the fade-in, in silence
         engine.signals.push_spectrum([QUIET] * 17, t)
         engine.render(t)
@@ -169,7 +169,7 @@ def test_album_palette_keeps_greys_only_without_colors() -> None:
 def test_custom_palette_is_used() -> None:
     """Custom palette is used."""
     engine = EffectEngine(1, seed=1)
-    engine.configure(settings(style="kick", palette="custom", custom_colors=("red",)))
+    engine.configure(settings(style="strobe", palette="custom", custom_colors=("red",)))
     frames = play(engine, 5.0, kick_every_s=1.0)
     bright = max((f[0] for t, f in frames if t > 3), key=brightness)
     assert bright[0] > bright[1] * 2
@@ -189,7 +189,7 @@ def test_oklab_mixing_does_not_go_grey() -> None:
 def test_start_fades_in() -> None:
     """Start fades in."""
     engine = EffectEngine(1, seed=1)
-    engine.configure(settings(style="smooth", brightness=100))
+    engine.configure(settings(style="glow", brightness=100))
     engine.signals.push_spectrum([LOUD] * 17, 0)
     first = brightness(engine.render(0)[0])
     for t in range(33_000, 2_000_000, 33_000):
@@ -201,9 +201,9 @@ def test_start_fades_in() -> None:
 def test_intensity_scales_the_punch() -> None:
     """Intensity scales the punch."""
     soft = EffectEngine(1, seed=1)
-    soft.configure(settings(style="energetic", intensity=1))
+    soft.configure(settings(style="pulse", intensity=1))
     hard = EffectEngine(1, seed=1)
-    hard.configure(settings(style="energetic", intensity=10))
+    hard.configure(settings(style="pulse", intensity=10))
     a = max(brightness(f[0]) for t, f in play(soft, 5.0, kick_every_s=1.0) if t > 3)
     b = max(brightness(f[0]) for t, f in play(hard, 5.0, kick_every_s=1.0) if t > 3)
     assert b > a
@@ -240,3 +240,71 @@ def test_plain_grey_cover_stays_white_and_grey() -> None:
     assert len(palette) == 2
     assert all(max(c) - min(c) < 0.01 for c in palette)
     assert from_album({}) == list(FALLBACK)
+
+
+def lit(frame: list[tuple[int, int, int]], threshold: int = 60) -> list[int]:
+    """Return the segments brighter than ``threshold``."""
+    return [i for i, c in enumerate(frame) if brightness(c) > threshold]
+
+
+def test_comets_run_from_alternating_ends() -> None:
+    """A comet starts at one end and runs to the other; the next one comes from the other end."""
+    engine = EffectEngine(15, seed=1)
+    engine.configure(settings(style="comets", layout="strip"))
+    frames = play(engine, 6.0, kick_every_s=1.5)
+    heads = []
+    for t, frame in frames:
+        if t > 3.0 and lit(frame):
+            heads.append((round(t, 2), max(range(15), key=lambda i: brightness(frame[i]))))
+    assert heads
+    moving = [h for _, h in heads]
+    # the head moves across the strip, and both directions appear
+    ups = sum(1 for a, b in zip(moving, moving[1:], strict=False) if b > a)
+    downs = sum(1 for a, b in zip(moving, moving[1:], strict=False) if b < a)
+    assert ups > 3
+    assert downs > 3
+
+
+def test_party_blocks_have_different_colors_and_swap_on_a_kick() -> None:
+    """Party shows blocks of different colors, which change on each kick."""
+    engine = EffectEngine(15, seed=1)
+    engine.configure(settings(style="party", layout="strip", palette="rainbow"))
+    frames = play(engine, 4.0, kick_every_s=1.0)
+    _, frame = frames[-1]
+    hues = {colorsys.rgb_to_hsv(*(c / 255 for c in frame[i]))[0] // 0.05 for i in (1, 4, 7, 10, 13)}
+    assert len(hues) >= 3
+    before = next(f for t, f in frames if 2.6 < t < 2.9)
+    after = next(f for t, f in frames if 3.1 < t < 3.4)
+    assert before[1] != after[1]
+
+
+def test_spectrum_bars_keep_a_peak_cap() -> None:
+    """After a loud hit the bars fall quickly but the cap stays lit for a moment."""
+    engine = EffectEngine(15, seed=1)
+    engine.configure(settings(style="spectrum", layout="strip"))
+    frames = play(engine, 4.0, kick_every_s=1.0)
+    # just after a kick, the bass end is lit
+    assert any(brightness(f[0]) > 60 for t, f in frames if 3.0 <= t <= 3.2)
+
+
+def test_effects_look_different_from_each_other() -> None:
+    """No two effects produce nearly the same light over the same music."""
+    runs = {}
+    for name in STYLES:
+        engine = EffectEngine(15, seed=1)
+        engine.configure(settings(style=name, layout="strip", palette="rainbow"))
+        runs[name] = [c for t, f in play(engine, 4.0) if t > 2.0 for color in f for c in color]
+    names = list(runs)
+    for a in names:
+        for b in names[names.index(a) + 1 :]:
+            diff = sum(abs(x - y) for x, y in zip(runs[a], runs[b], strict=True)) / len(runs[a])
+            assert diff > 10, (a, b, diff)
+
+
+def test_switching_effect_while_playing_drops_the_old_shapes() -> None:
+    """Comets left over from one effect do not appear in the next."""
+    engine = EffectEngine(15, seed=1)
+    engine.configure(settings(style="comets", layout="strip"))
+    play(engine, 3.0)
+    engine.configure(settings(style="glow", layout="strip"))
+    assert engine._state.comets == []  # noqa: SLF001

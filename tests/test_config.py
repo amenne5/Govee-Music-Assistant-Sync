@@ -16,7 +16,7 @@ def reader(values: dict[str, object]) -> Callable[[str], object]:
 def test_defaults_are_the_documented_ones() -> None:
     """Defaults are the documented ones."""
     s = config.read(reader({}))
-    assert s.effect.style == "smooth"
+    assert s.effect.style == "glow"
     assert (s.effect.intensity, s.effect.brightness) == (5, 80)
     assert s.effect.palette == "album"
     assert s.effect.limit_flashing is True
@@ -43,7 +43,7 @@ def test_values_are_normalized() -> None:
             }
         )
     )
-    assert s.effect.style == "smooth"  # an unknown style falls back to the default
+    assert s.effect.style == "glow"  # an unknown style falls back to the default
     assert s.effect.intensity == 9
     assert s.effect.brightness == 100  # clamped
     assert s.effect.custom_colors == ("red", "blue")
@@ -56,8 +56,9 @@ def test_values_are_normalized() -> None:
 def test_safe_styles_come_first_and_flashing_ones_are_labelled() -> None:
     """Safe styles come first and flashing ones are labelled."""
     titles = [style.title for style in STYLES.values()]
-    assert titles[0] == "Smooth"
-    assert [t for t in titles if "strong flashing" in t] == titles[-2:]
+    assert titles[0] == "Glow"
+    assert [t for t in titles if "strong flashing" in t] == titles[-1:]
+    assert [s.flashing for s in STYLES.values()].count(True) == 1
 
 
 def test_only_h61c5_is_tested() -> None:
@@ -83,48 +84,47 @@ def test_test_pattern_walks_the_strip_then_shows_thirds() -> None:
     assert len(testpattern.pattern(1)) == 2  # a single color light only gets the colors
 
 
-def test_built_in_preset_overrides_the_manual_settings() -> None:
-    """Built in preset overrides the manual settings."""
-    values = {"preset": "chill", "style": "party", "intensity": 9, "brightness": 100}
-    effect = config.read(values.get).effect
-    assert (effect.style, effect.intensity, effect.brightness, effect.palette) == (
-        "ambient",
-        3,
-        60,
-        "warm",
-    )
-
-
-def test_custom_slot_uses_its_own_values() -> None:
-    """Custom slot uses its own values."""
-    values = {
-        "preset": "custom2",
-        "style": "smooth",
-        "custom2_style": "kick",
-        "custom2_intensity": 7,
-        "custom2_brightness": 55,
-        "custom2_colors": "custom",
-        "custom2_custom_colors": ["red", "blue"],
+def test_effects_of_earlier_versions_map_to_the_new_ones() -> None:
+    """A style saved by an earlier version becomes the closest effect."""
+    expected = {
+        "smooth": "glow",
+        "ambient": "glow",
+        "spectrum": "spectrum",
+        "winamp": "spectrum",
+        "energetic": "pulse",
+        "party": "party",
+        "kick": "strobe",
+        "flashing": "strobe",
     }
-    effect = config.read(values.get).effect
-    assert (effect.style, effect.intensity, effect.brightness) == ("kick", 7, 55)
-    assert effect.palette == "custom"
-    assert effect.custom_colors == ("red", "blue")
+    for old, new in expected.items():
+        assert config.read({"style": old}.get).effect.style == new
 
 
-def test_manual_preset_uses_the_plain_settings() -> None:
-    """Manual preset uses the plain settings."""
-    assert config.read({"preset": "manual", "intensity": 8}.get).effect.intensity == 8
+def test_a_light_can_have_its_own_effect() -> None:
+    """A light with its own effect gets it; the others follow the main one."""
+    values = {
+        "style": "glow",
+        "intensity": 7,
+        "effect_aabbccddeeff0011": "strobe",
+        "effect_100047": "",
+    }
+    s = config.read(values.get, ("AA:BB:CC:DD:EE:FF:00:11", "10.0.0.47"))
+    assert s.effect.style == "glow"
+    own = s.effect_for("AA:BB:CC:DD:EE:FF:00:11", "10.0.0.46")
+    assert own.style == "strobe"
+    assert own.intensity == 7  # everything else is shared
+    assert s.effect_for("", "10.0.0.47").style == "glow"  # "same as Effect"
+    assert s.effect_for().style == "glow"
 
 
-def test_built_in_preset_colors_can_be_overridden() -> None:
-    """Built in preset colors can be overridden."""
-    chill = {"preset": "chill", "colors": "rainbow"}
-    assert config.read(chill.get).effect.palette == "rainbow"
-    assert config.read({"preset": "chill", "colors": "preset"}.get).effect.palette == "warm"
-    custom = {"preset": "chill", "colors": "custom", "custom_colors": ["red", "blue"]}
-    effect = config.read(custom.get).effect
-    assert effect.palette == "custom"
-    assert effect.custom_colors == ("red", "blue")
-    # Manual treats "follow the preset" as album art
-    assert config.read({"preset": "manual", "colors": "preset"}.get).effect.palette == "album"
+def test_a_light_effect_from_an_earlier_version_is_mapped() -> None:
+    """A light's own effect uses the same mapping as the main one."""
+    s = config.read({"effect_100046": "kick"}.get, ("10.0.0.46",))
+    assert s.effect_for("10.0.0.46").style == "strobe"
+
+
+def test_light_effects_apply_live() -> None:
+    """Changing a light's effect does not reload the plugin."""
+    assert config.is_live(config.light_effect_key("10.0.0.46"))
+    assert config.is_live("style")
+    assert not config.is_live("lights")
