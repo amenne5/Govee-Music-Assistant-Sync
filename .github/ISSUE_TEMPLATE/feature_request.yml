@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a style, setting or new light support.
+description: Suggest an effect, setting or new light support.
 labels: [enhancement]
 body:
   - type: textarea
