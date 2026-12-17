@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
 
 LOGGER = logging.getLogger(__name__)
+DISCOVERY_ATTEMPTS = 3
 
 
 class GoveeLightsSyncProvider(PluginProvider):
@@ -94,7 +95,13 @@ class GoveeLightsSyncProvider(PluginProvider):
         manager = self._bridge_manager = GoveeBridgeManager(self)
         try:
             await client.start()
-            self._devices = await client.discover(timeout=2.0)
+            # a light on weak wifi can miss one scan, so scan again while a chosen one is missing
+            wanted_ids = {v for v in settings.lights if ":" in v}
+            for _ in range(DISCOVERY_ATTEMPTS):
+                self._devices = await client.discover(timeout=2.0)
+                found = {d.device_id for d in self._devices}
+                if (self._devices and wanted_ids <= found) or self._bridge_manager is not manager:
+                    break
         except OSError as err:
             self.logger.error("Cannot open the Govee LAN socket (port 4002 in use?): %s", err)
             self.available = False
