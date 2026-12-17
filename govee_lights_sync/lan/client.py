@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ctypes
 import logging
 import socket
 import struct
@@ -35,6 +36,47 @@ LOGGER = logging.getLogger(__name__)
 DEFAULT_MIN_INTERVAL_S: Final = 0.1
 
 
+_ETH_HEADER: Final = 14
+_ETH_P_IP: Final = 0x0800
+_SO_ATTACH_FILTER: Final = getattr(socket, "SO_ATTACH_FILTER", 26)
+
+# Classic BPF: IPv4, UDP, not a fragment, destination port 4002. Everything else is dropped in
+# the kernel, so the listener below sees only the devices' replies.
+_REPLY_FILTER: Final = (
+    (0x28, 0, 0, 12),  # ldh [12]            ethertype
+    (0x15, 0, 8, _ETH_P_IP),  # jeq IPv4 else drop
+    (0x30, 0, 0, 23),  # ldb [23]            IP protocol
+    (0x15, 0, 6, 17),  # jeq UDP else drop
+    (0x28, 0, 0, 20),  # ldh [20]            flags and fragment offset
+    (0x45, 4, 0, 0x1FFF),  # jset fragment else drop
+    (0xB1, 0, 0, _ETH_HEADER),  # ldx 4*([14]&0xf)   IP header length
+    (0x48, 0, 0, 16),  # ldh [x+16]          UDP destination port
+    (0x15, 0, 1, LISTEN_PORT),  # jeq 4002 else drop
+    (0x06, 0, 0, 262144),  # accept
+    (0x06, 0, 0, 0),  # drop
+)
+
+
+class _SockFilter(ctypes.Structure):
+    _fields_ = (("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte), ("jf", ctypes.c_ubyte), ("k", ctypes.c_uint))
+
+
+class _SockFprog(ctypes.Structure):
+    _fields_ = (("len", ctypes.c_ushort), ("filter", ctypes.POINTER(_SockFilter)))
+
+
+def parse_udp_frame(frame: bytes) -> tuple[bytes, tuple[str, int]] | None:
+    """Return (payload, (source ip, source port)) of an Ethernet frame holding a UDP packet."""
+    if len(frame) < _ETH_HEADER + 28 or frame[12:14] != b"\x08\x00" or frame[_ETH_HEADER + 9] != 17:
+        return None
+    start = _ETH_HEADER + (frame[_ETH_HEADER] & 0x0F) * 4
+    if len(frame) < start + 8:
+        return None
+    source_port, _, length = struct.unpack("!HHH", frame[start : start + 6])
+    payload = frame[start + 8 : start + length]
+    return payload, (socket.inet_ntoa(frame[_ETH_HEADER + 12 : _ETH_HEADER + 16]), source_port)
+
+
 class _Endpoint(asyncio.DatagramProtocol):
     def __init__(self, client: GoveeLanClient) -> None:
         self._client = client
@@ -50,6 +92,7 @@ class GoveeLanClient:
         """Initialize the client; no sockets are opened until :meth:`start`."""
         self._min_interval_s = min_interval_s
         self._transport: asyncio.DatagramTransport | None = None
+        self._sniffer: socket.socket | None = None
         self._found: dict[str, GoveeDevice] = {}
         self._status: dict[str, dict[str, Any]] = {}
         self._last_sent: dict[str, float] = {}
@@ -84,6 +127,46 @@ class GoveeLanClient:
             sock.close()
             raise
         self._transport = transport
+        self._start_sniffer()
+
+    def _start_sniffer(self) -> None:
+        """
+        Also read the devices' replies straight off the network interface.
+
+        Devices always answer to port 4002 of this host. When another program (Home Assistant's
+        Govee integration) holds that port on this host's own address, it takes every reply and a
+        socket of ours never sees one. A packet socket sees them all, and a kernel filter keeps
+        it to those replies. It needs the network-raw permission; without it, this is skipped.
+        """
+        if self._sniffer is not None or self._listen_port != LISTEN_PORT:
+            return
+        try:
+            sniffer = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(_ETH_P_IP))
+        except (AttributeError, OSError) as err:
+            LOGGER.debug("Cannot listen on the network interface for replies: %s", err)
+            return
+        try:
+            filters = (_SockFilter * len(_REPLY_FILTER))(*_REPLY_FILTER)
+            program = _SockFprog(len(_REPLY_FILTER), filters)
+            sniffer.setsockopt(socket.SOL_SOCKET, _SO_ATTACH_FILTER, bytes(program))
+            sniffer.setblocking(False)
+            asyncio.get_running_loop().add_reader(sniffer.fileno(), self._read_sniffer, sniffer)
+        except OSError as err:
+            LOGGER.debug("Cannot filter the network interface for replies: %s", err)
+            sniffer.close()
+            return
+        self._sniffer = sniffer
+
+    def _read_sniffer(self, sniffer: socket.socket) -> None:
+        while True:
+            try:
+                frame = sniffer.recv(65535)
+            except (BlockingIOError, InterruptedError):
+                return
+            except OSError:
+                return
+            if (parsed := parse_udp_frame(frame)) is not None:
+                self._on_datagram(*parsed)
 
     async def close(self) -> None:
         """Close the socket and drop pending sends."""
@@ -91,6 +174,11 @@ class GoveeLanClient:
             handle.cancel()
         self._flush_handles.clear()
         self._pending_color.clear()
+        if self._sniffer is not None:
+            with contextlib.suppress(Exception):
+                asyncio.get_running_loop().remove_reader(self._sniffer.fileno())
+            self._sniffer.close()
+            self._sniffer = None
         if self._transport is not None:
             self._transport.close()
             self._transport = None

@@ -75,3 +75,18 @@ async def test_identify_by_address(setup) -> None:
     client, _ = setup
     device = await client.identify("127.0.0.1", timeout=0.3, retries=1)
     assert device == lan.GoveeDevice("127.0.0.1", "AA:BB", "H61C5")
+
+
+def test_parse_udp_frame_reads_a_device_reply() -> None:
+    import socket
+    import struct
+
+    from govee_lights_sync.lan.client import parse_udp_frame
+
+    body = b'{"msg":{"cmd":"scan","data":{"ip":"10.0.0.46"}}}'
+    udp = struct.pack("!HHHH", 56537, 4002, 8 + len(body), 0) + body
+    ip = bytes([0x45, 0, 0, 0, 0, 0, 0, 0, 64, 17, 0, 0]) + socket.inet_aton("10.0.0.46") + socket.inet_aton("10.0.0.3")
+    frame = bytes(12) + b"\x08\x00" + ip + udp
+    assert parse_udp_frame(frame) == (body, ("10.0.0.46", 56537))
+    assert parse_udp_frame(frame[:20]) is None
+    assert parse_udp_frame(bytes(12) + b"\x86\xdd" + ip + udp) is None
