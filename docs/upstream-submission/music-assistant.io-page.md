@@ -29,7 +29,7 @@ This plugin makes your <a href="https://www.govee.com/" target="_blank" rel="noo
 - Click SAVE. Each light appears as a Light player
 - Join a Govee light player to any active Sendspin player or group and the light starts reacting to the music
 
-Music Assistant has to be on the same network as the lights, and UDP multicast must get through (ports 4001, 4002 and 4003). Another integration that listens on port 4002, such as the Home Assistant Govee integration, can compete with this plugin for replies.
+Music Assistant has to be on the same network as the lights, and UDP multicast must get through (ports 4001, 4002 and 4003). If another integration on the same host listens on port 4002, such as the Home Assistant Govee integration, the plugin reads the lights' replies off the network interface instead.
 
 ### Settings
 

@@ -60,7 +60,8 @@ epilepsy, so leave Limit flashing on if anyone nearby may be sensitive.
 
 - One model is tested. Other models are driven as one color until someone confirms their segments.
 - Segment streaming is an unofficial Govee mode, not part of the documented LAN API.
-- Port 4002 is fixed by Govee, so another LAN integration on the same host can compete for replies.
+- Port 4002 is fixed by Govee. When another program on the same host holds it (such as Home Assistant's Govee
+  integration), the plugin reads the replies off the network interface, which needs the raw-network permission.
 - Updates reach a light about 250 to 385 ms after they are sent, so Light latency defaults to 300 ms.
 
 ## Development

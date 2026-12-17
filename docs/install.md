@@ -5,7 +5,7 @@ folder. Music Assistant does not load plugins from anywhere else yet.
 
 ## Before you start
 
-1. You need Music Assistant 2.10 or newer (tested on 2.10). The plugin will not load on older versions.
+1. You need Music Assistant 2.10 or newer (tested on 2.10 and 2.11). The plugin will not load on older versions.
 2. In the Govee Home app, open each light's settings and turn on **LAN Control**. Not every model has it;
    if the switch is missing, the light cannot be used.
 3. Get the plugin: on the [releases page](https://github.com/amenne5/Govee-Music-Assistant-Sync/releases),
@@ -96,8 +96,9 @@ To remove the plugin, run `bash /share/govee/haos-install.sh uninstall`. It stop
 from the Music Assistant container and restarts the app. If you added the `watch` line to **init_commands**,
 delete that line as well, then turn Protection mode back on.
 
-The Home Assistant Govee integration listens on UDP port 4002 on the same machine. Plugin discovery can then miss
-the lights, but a light that is already set up keeps working. See Networking below.
+The Home Assistant Govee integration listens on UDP port 4002 on the same machine, where the lights send their
+replies. The plugin reads those replies straight off the network interface, so both work side by side in the
+Music Assistant app. See Networking below.
 
 ## Other installs
 
@@ -120,9 +121,12 @@ sends commands to the light on UDP `4003`. If no lights show up:
 - **Tailscale** or another VPN on the host can steal the multicast route. If the host runs Tailscale, check that
   the multicast traffic leaves through the LAN interface, not the tailnet.
 - **Port 4002 is shared.** Govee fixes the reply port, so another program listening on it (for example Home
-  Assistant's Govee integration on the same host) can take the replies. Run only one at a time, or run
-  Music Assistant on a different host from that integration. If both must stay, Home Assistant's integration
-  can be the one that sees the replies, so check its logs when discovery fails.
+  Assistant's Govee integration on the same host) takes the replies from the plugin's own socket. The plugin
+  then reads them off the network interface instead, which needs the raw-network permission that the Music
+  Assistant app on Home Assistant OS has. In a plain Docker setup without it, add `cap_add: [NET_RAW]` or run
+  only one of the two.
+- **Weak wifi.** A light that misses the scan at startup is looked for again in the background and added as soon
+  as it answers, so give it a minute before you restart anything.
 - **Firewall.** Allow UDP 4001, 4002 and 4003 on the host.
 
 

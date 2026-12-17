@@ -42,5 +42,5 @@ whether these belong in the shared analyzer, or whether you should use it as is.
 
 ## Flashing
 
-Some styles flash quickly. "Limit flashing" is on by default (at most three full flashes a second) and
+Strobe and Pulse flash quickly. "Limit flashing" is on by default (at most three full flashes a second) and
 the docs page carries a warning.
