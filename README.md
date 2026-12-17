@@ -24,13 +24,14 @@ the cover colors.
 ## Setup
 
 1. In the Govee Home app, open each light's settings and turn on **LAN Control**.
-2. Install the plugin: from the Music Assistant community catalog (Marketplace) once listed, or manually (see [install](docs/install.md)). Then add it under Settings, Plugins.
+2. In Music Assistant, open Settings, Plugins, Marketplace, search for **Govee** and add **Govee Lights Sync**.
+   (To test a branch by hand, see [install](docs/install.md).)
 3. Either join a Govee light player to a playing Sendspin player or group, or pick a speaker under
    **Follow speaker** in the plugin's settings.
 
 ## More
 
-- [Install guide](docs/install.md), including Docker Compose and network notes
+- [Install guide](docs/install.md), including installing by hand and network notes
 - [Security policy](SECURITY.md), [changelog](CHANGELOG.md), [releasing](docs/releasing.md), [submitting upstream](docs/upstream.md)
 - Own a different model? Send a [device report](../../issues/new?template=device_report.yml).
 

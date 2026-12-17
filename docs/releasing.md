@@ -7,5 +7,6 @@
    publish it.
 5. The Release workflow then attaches `govee_lights_sync-vX.Y.Z.zip`. Check that it is on the release.
 
-The Home Assistant OS install script installs the newest `vX.Y.Z` tag, so publishing the release is what
-ships it to those users. Keep tags in that exact form.
+Publishing the release is what ships it: the community catalog picks up the newest `vX.Y.Z` release for
+Marketplace users, and the Home Assistant OS install script installs the newest tag by default. Keep tags in
+that exact form.
