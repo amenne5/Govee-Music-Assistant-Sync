@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 DISCOVERY_ATTEMPTS = 3
+# after a load that missed a light, look again after these pauses (seconds)
+RESCAN_DELAYS_S = (5, 10, 20, 30, 60, 60, 120, 120, 300, 300, 600, 600)
 
 
 class GoveeLightsSyncProvider(PluginProvider):
@@ -49,6 +51,7 @@ class GoveeLightsSyncProvider(PluginProvider):
         self._bridge_manager: GoveeBridgeManager | None = None
         self._devices: list[GoveeDevice] = []
         self._targets: list[GoveeLanTarget] = []
+        self._rescan_task: asyncio.Task[None] | None = None
 
     def _get(self, key: str) -> object:
         """
@@ -100,6 +103,7 @@ class GoveeLightsSyncProvider(PluginProvider):
             for _ in range(DISCOVERY_ATTEMPTS):
                 self._devices = await client.discover(timeout=2.0)
                 found = {d.device_id for d in self._devices}
+                self.logger.debug("Scan found %s", ", ".join(sorted(found)) or "nothing")
                 if (self._devices and wanted_ids <= found) or self._bridge_manager is not manager:
                     break
         except OSError as err:
@@ -116,7 +120,7 @@ class GoveeLightsSyncProvider(PluginProvider):
             if value in matched:
                 continue
             if ":" in value:  # a device id that did not answer the scan
-                self.logger.warning("Govee light %s was not found on the network", value)
+                self.logger.warning("Govee light %s did not answer yet; still looking", value)
                 continue
             # an IP that is not in the multicast scan: ask it directly so we still learn its model
             if self._bridge_manager is not manager:
@@ -137,7 +141,7 @@ class GoveeLightsSyncProvider(PluginProvider):
             chosen.append(device)
         if not chosen:
             self.logger.warning(
-                "No Govee lights found. Enable LAN control per light in the Govee Home app."
+                "No Govee lights found yet; still looking. Enable LAN control per light in the Govee Home app."
             )
         else:
             self.logger.info("Govee lights: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in chosen))
@@ -147,6 +151,39 @@ class GoveeLightsSyncProvider(PluginProvider):
             await manager.stop_all()  # unloaded while the players were being set up
             return
         self.available = True
+        missing = {v for v in settings.lights if ":" in v} - {d.device_id for d in chosen}
+        if missing or not chosen:
+            self._rescan_task = asyncio.create_task(self._rescan(client, manager, missing))
+
+    async def _rescan(self, client: GoveeLanClient, manager: GoveeBridgeManager, missing: set[str]) -> None:
+        """Keep looking for lights that did not answer at load, and add each one when it does."""
+        for delay in RESCAN_DELAYS_S:
+            await asyncio.sleep(delay)
+            if self._bridge_manager is not manager:
+                return
+            try:
+                devices = await client.discover(timeout=2.0)
+            except OSError:
+                continue
+            if self._bridge_manager is not manager:
+                return
+            known = {t.device.ip for t in self._targets}
+            new = [
+                d
+                for d in devices
+                if d.ip not in known and (d.device_id in missing or not self.settings.lights)
+            ]
+            self._devices = devices
+            if not new:
+                continue
+            self.logger.info("Govee lights found later: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in new))
+            self._targets += [GoveeLanTarget(client, device) for device in new]
+            await manager.setup_bridges(self._targets)
+            missing -= {d.device_id for d in new}
+            if not missing and self.settings.lights:
+                return
+            if not self.settings.lights:
+                return  # every light that answers is used; one more found is enough
 
     async def handle_config_action(self, action: str) -> ConfigActionResult | None:
         """Run the "Test lights" button: the test pattern on every light not playing music."""
@@ -162,6 +199,9 @@ class GoveeLightsSyncProvider(PluginProvider):
 
     async def unload(self, is_removed: bool = False) -> None:
         """Handle unload/close of the provider."""
+        if self._rescan_task is not None:
+            self._rescan_task.cancel()
+            self._rescan_task = None
         if self._bridge_manager:
             await self._bridge_manager.stop_all()
             self._bridge_manager = None
