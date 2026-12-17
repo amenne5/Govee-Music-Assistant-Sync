@@ -8,6 +8,9 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 ### Added
 - `haos-install.sh uninstall` removes the plugin from the Music Assistant app and stops the watcher.
 
+### Fixed
+- Adding the plugin failed on Music Assistant 2.11 (`'Player' object has no attribute 'display_name'`); the speaker list now uses the player's name.
+
 ### Changed
 - Follow speaker runs the audio analysis in a worker thread, so it no longer holds Music Assistant's event loop.
 - Install guide fetches the script from the release tag, and explains installing once and turning Protection mode back on (the watcher is optional).
