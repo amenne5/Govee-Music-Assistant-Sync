@@ -63,8 +63,9 @@ class GoveeLightsSyncProvider(PluginProvider):
             players = self.mass.players.iter_players(return_unavailable=False, return_disabled=False)
         except Exception:  # noqa: BLE001 - settings must still open
             return []
+        # Music Assistant 2.11 dropped Player.display_name; name is the name the player is shown with
         return sorted(
-            ((p.player_id, p.display_name) for p in players if p.type not in skip),
+            ((p.player_id, getattr(p, "display_name", None) or p.name) for p in players if p.type not in skip),
             key=lambda item: item[1].lower(),
         )
 
