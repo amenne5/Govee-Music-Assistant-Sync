@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
 ### Added
 - Each light can have its own effect ("Effect on ..." appears when there are two or more lights).
 - Two new effects: Comets (each kick fires a comet down the strip from alternating ends) and Spectrum bars with falling peak caps.
@@ -12,6 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ### Fixed
 - Adding the plugin failed on Music Assistant 2.11 (`'Player' object has no attribute 'display_name'`); the speaker list now uses the player's name.
+- "No Govee lights found" when Home Assistant's Govee integration runs on the same machine: it holds the port the lights answer on, so the plugin now also reads their replies straight off the network interface.
+- A light on weak wifi that missed the scan at startup stayed missing until the next restart. The plugin now scans again, and keeps looking in the background until it answers.
 
 ### Changed
 - Fewer, more distinct effects: Glow, Spectrum bars, Pulse, Comets, Party and Strobe replace the seven old styles. Saved styles map to the closest new effect (Smooth and Ambient become Glow, Energetic becomes Pulse, Kick and Flashing become Strobe).

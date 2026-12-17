@@ -71,11 +71,11 @@ steps below set that up once and keep it going.
 
    ```
    mkdir -p /share/govee
-   curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/v0.1.0/scripts/haos-install.sh -o /share/govee/haos-install.sh
+   curl -fsSL https://raw.githubusercontent.com/amenne5/Govee-Music-Assistant-Sync/v0.1.1/scripts/haos-install.sh -o /share/govee/haos-install.sh
    bash /share/govee/haos-install.sh install
    ```
 
-   The script is fetched from the `v0.1.0` release, the version that was tested, rather than from `main`. It
+   The script is fetched from the `v0.1.1` release, the version that was tested, rather than from `main`. It
    fetches the latest release, copies it into the Music Assistant container, and restarts the app.
 4. To have the plugin put back after updates, add this line under **init_commands** in the Advanced SSH app's
    Configuration, then restart that app:
@@ -89,7 +89,7 @@ steps below set that up once and keep it going.
 
 To update to the newest release, run `bash /share/govee/haos-install.sh install` again; the watcher only puts back
 the version that was last installed. To install a specific release or branch instead, put `GOVEE_REF=<ref>` in
-front of the install command, for example `GOVEE_REF=v0.1.0 bash /share/govee/haos-install.sh install` or
+front of the install command, for example `GOVEE_REF=v0.1.1 bash /share/govee/haos-install.sh install` or
 `GOVEE_REF=main` for the latest untested code.
 
 To remove the plugin, run `bash /share/govee/haos-install.sh uninstall`. It stops the watcher, deletes the plugin
