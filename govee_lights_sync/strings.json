@@ -1,11 +1,18 @@
 {
   "config_entries": {
+    "version": {
+      "label": "Govee Lights Sync v{version}"
+    },
+    "light_name": {
+      "label": "Name for {light}",
+      "description": "Optional. Govee only tells the plugin a model code such as H607C, so give this light a name you will recognise, like Floor lamp. It is shown in the Lights list and as the light's player name. Changing this reloads the plugin."
+    },
     "photosensitivity": {
       "label": "Strobe flashes brightly and quickly, which can trigger seizures in people with photosensitive epilepsy. Keep \"Limit flashing\" on if anyone nearby may be sensitive."
     },
     "lights": {
       "label": "Lights",
-      "description": "Which Govee lights to use. Leave empty to use every light that is found. Turn on LAN Control for each light in the Govee Home app. Changing this reloads the plugin."
+      "description": "Which Govee lights to use. Leave empty to use every light that is found. A light is missing? Turn on LAN Control for it in the Govee Home app (Settings of the light), then reload this plugin. Some Govee models do not support LAN Control at all. Changing this reloads the plugin."
     },
     "follow_player": {
       "label": "Follow speaker",

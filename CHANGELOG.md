@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-19
+
+### Added
+- The settings start with the plugin version.
+- An optional **Name** for each light (advanced settings), shown in the Lights list and as the player's name, because Govee only reports model codes such as H607C.
+- A note in the Lights setting about lights that do not show up: turn on LAN Control for them in the Govee Home app.
+
+### Changed
+- "Get help" and "Known issues" now open this project's issues instead of Music Assistant's support repository (`support_url` in the manifest).
+
 ## [0.1.2] - 2026-12-19
 
 ### Added

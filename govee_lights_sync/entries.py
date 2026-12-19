@@ -11,6 +11,7 @@ from typing import Any, Final
 from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
 from music_assistant_models.enums import ConfigEntryType
 
+from . import __version__
 from .config import (
     COLOR_CHOICES,
     CONF_BRIGHTNESS,
@@ -35,10 +36,12 @@ from .config import (
     DEFAULT_LATENCY_MS,
     DEFAULT_UPDATE_RATE,
     LIGHT_EFFECT_PREFIX,
+    LIGHT_NAME_PREFIX,
     LIGHT_SEGMENTS_PREFIX,
     SAME_EFFECT,
     UPDATE_RATES,
     light_effect_key,
+    light_name_key,
     light_segments_key,
 )
 from .effects import DEFAULT_LAYOUT, DEFAULT_STYLE, LAYOUTS, NAMED_COLORS, STYLES
@@ -56,13 +59,20 @@ def light_id(device: GoveeDevice) -> str:
     return device.device_id or device.ip
 
 
-def light_title(device: GoveeDevice) -> str:
-    """Return the name a light is shown with."""
+def light_title(device: GoveeDevice, name: str = "") -> str:
+    """Return the name a light is shown with: the name given to it, then model and address."""
+    if name:
+        return f"{name} ({device.sku or 'Govee'}, {device.ip})"
     return f"{device.sku or 'Govee'} ({device.ip})"
 
 
 def _labelled(entry: ConfigEntry, titles: dict[str, str]) -> ConfigEntry:
-    if entry.key.startswith(LIGHT_EFFECT_PREFIX):
+    if entry.key == "version":
+        return replace(entry, label=_STRINGS["version"]["label"].format(version=__version__))
+    if entry.key.startswith(LIGHT_NAME_PREFIX):
+        text = _STRINGS["light_name"]
+        text = {**text, "label": text["label"].format(light=titles.get(entry.key, "this light"))}
+    elif entry.key.startswith(LIGHT_EFFECT_PREFIX):
         text = _STRINGS["light_effect"]
         text = {**text, "label": text["label"].format(light=titles.get(entry.key, "this light"))}
     elif entry.key.startswith(LIGHT_SEGMENTS_PREFIX):
@@ -102,12 +112,14 @@ def build(
     used = list(driven) if driven is not None else used_lights(found, get)
     # a light of its own only makes sense when there is more than one light
     own = used if len(used) > 1 else []
-    titles = {light_effect_key(light_id(d)): light_title(d) for d in own}
-    titles |= {light_segments_key(light_id(d)): light_title(d) for d in used}
+    names = {light_id(d): " ".join(str(get(light_name_key(light_id(d))) or "").split())[:40] for d in found}
+    titles = {light_effect_key(light_id(d)): light_title(d, names[light_id(d)]) for d in own}
+    titles |= {light_segments_key(light_id(d)): light_title(d, names[light_id(d)]) for d in used}
+    titles |= {light_name_key(light_id(d)): light_title(d) for d in used}
     custom = get(CONF_COLORS) == "custom"
     return tuple(
         _labelled(replace(entry, hidden=entry.key == CONF_CUSTOM_COLORS and not custom), titles)
-        for entry in _entries(found, own, used, players)
+        for entry in _entries(found, own, used, players, names)
     )
 
 
@@ -116,10 +128,12 @@ def _entries(
     own: list[GoveeDevice],
     used: list[GoveeDevice],
     players: Iterable[tuple[str, str]] = (),
+    names: dict[str, str] | None = None,
 ) -> tuple[ConfigEntry, ...]:
     effects = [ConfigValueOption(key, title=style.title) for key, style in STYLES.items()]
     live = {"immediate_apply": True, "category": "settings"}
     return (
+        ConfigEntry(key="version", type=ConfigEntryType.LABEL, required=False, category="settings"),
         ConfigEntry(
             key="photosensitivity",
             type=ConfigEntryType.ALERT,
@@ -132,7 +146,7 @@ def _entries(
             multi_value=True,
             default_value=[],
             required=False,
-            options=[ConfigValueOption(light_id(d), title=light_title(d)) for d in lights],
+            options=[ConfigValueOption(light_id(d), title=light_title(d, (names or {}).get(light_id(d), ""))) for d in lights],
             requires_reload=True,
             category="settings",
         ),
@@ -209,6 +223,18 @@ def _entries(
                 type=ConfigEntryType.INTEGER,
                 default_value=AUTO_SEGMENTS,
                 range=(AUTO_SEGMENTS, MAX_SEGMENTS),
+                required=False,
+                requires_reload=True,
+                advanced=True,
+                category="settings",
+            )
+            for d in used
+        ),
+        *(
+            ConfigEntry(
+                key=light_name_key(light_id(d)),
+                type=ConfigEntryType.STRING,
+                default_value="",
                 required=False,
                 requires_reload=True,
                 advanced=True,

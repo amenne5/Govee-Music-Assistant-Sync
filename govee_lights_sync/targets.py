@@ -51,7 +51,7 @@ class LightTarget(Protocol):
 class GoveeLanTarget:
     """A single Govee light that is controlled over the LAN API."""
 
-    def __init__(self, client: GoveeLanClient, device: GoveeDevice, segments: int = 0) -> None:
+    def __init__(self, client: GoveeLanClient, device: GoveeDevice, segments: int = 0, name: str = "") -> None:
         """Initialize the target (no network I/O until :meth:`start`); ``segments`` 0 means automatic."""
         self._client = client
         self._device = device
@@ -69,7 +69,7 @@ class GoveeLanTarget:
         self._mode_sent = 0.0
         self.segments = segments_for(device.sku, segments)
         self.client_id = f"govee-{device.device_id.replace(':', '').lower() or device.ip}"
-        self.name = f"{device.sku or 'Govee'} ({device.ip})"
+        self.name = f"{name} ({device.sku})" if name and device.sku else name or f"{device.sku or 'Govee'} ({device.ip})"
         self.product_name = device.sku or "Govee light"
         if self.segments == 1 and device.sku and device.sku not in MODELS:
             LOGGER.info(

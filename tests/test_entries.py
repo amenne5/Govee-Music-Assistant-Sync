@@ -21,10 +21,28 @@ def keys(entries: tuple) -> list[str]:
 def test_first_screen_is_short() -> None:
     """The first screen holds at most eight settings, plus the notice."""
     entries = build([STRIP])
-    basic = [e.key for e in entries if not e.advanced and not e.hidden and e.key != "photosensitivity"]
+    basic = [e.key for e in entries if not e.advanced and not e.hidden and e.key not in ("photosensitivity", "version")]
     assert basic == ["lights", "follow_player", "style", "colors", "intensity", "brightness", "limit_flashing"]
     advanced = [e.key for e in entries if e.advanced]
-    assert advanced == ["segments_aabbccddeeff0011", "layout", "reverse", "latency_ms", "update_rate", "test_lights"]
+    assert advanced == ["segments_aabbccddeeff0011", "name_aabbccddeeff0011", "layout", "reverse", "latency_ms", "update_rate", "test_lights"]
+
+
+def test_version_and_light_names() -> None:
+    """The settings start with the version; a name set for a light shows in the lists."""
+    import tomllib  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from govee_lights_sync import __version__  # noqa: PLC0415
+
+    entries = build([STRIP, LAMP], {"name_aabbccddeeff0011": "  Floor   lamp "}.get)
+    assert entries[0].key == "version"
+    assert entries[0].label == f"Govee Lights Sync v{__version__}"
+    pyproject = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    assert pyproject["project"]["version"] == __version__
+    lights = next(e for e in entries if e.key == "lights")
+    assert [o.title for o in lights.options] == ["Floor lamp (H61C5, 10.0.0.46)", "H6008 (10.0.0.47)"]
+    assert {e.key: e.label for e in entries}["segments_aabbccddeeff0011"] == "Segments on Floor lamp (H61C5, 10.0.0.46)"
+    assert {e.key: e.label for e in entries}["name_100047"] == "Name for H6008 (10.0.0.47)"
 
 
 def test_each_light_gets_a_segments_setting() -> None:

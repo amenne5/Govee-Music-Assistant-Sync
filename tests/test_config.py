@@ -84,6 +84,15 @@ def test_new_models_and_segments_setting() -> None:
     assert not config.is_live("segments_100047")
 
 
+def test_light_names() -> None:
+    """A light's name is tidied, found by any of its ids, and cannot be long."""
+    settings = config.read({"name_aabb": "  Floor   lamp ", "name_100047": "x" * 99}.get, ("AA:BB", "10.0.0.47"))
+    assert settings.name_for("AA:BB", "10.0.0.9") == "Floor lamp"
+    assert settings.name_for("", "10.0.0.47") == "x" * 40
+    assert settings.name_for("CC:DD") == ""
+    assert not config.is_live("name_aabb")
+
+
 def test_test_pattern_walks_the_strip_then_shows_thirds() -> None:
     """Test pattern walks the strip then shows thirds."""
     frames = testpattern.pattern(15)
