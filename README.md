@@ -50,7 +50,7 @@ Everyday settings:
 | Brightness | Overall brightness. |
 | Limit flashing | On by default. At most three full flashes a second, and the strip never goes fully dark. |
 
-Advanced settings (turn on "Show advanced settings"): **Segments** for each light, Layout (along the strip, all
+Advanced settings (turn on "Show advanced settings"): **Name** and **Segments** for each light, Layout (along the strip, all
 segments together, repeating pattern), Reverse direction, Light latency, Update rate, and a **Test lights** button that
 shows a short pattern so you can check the order of the segments.
 
@@ -73,6 +73,12 @@ Leave it at **0** to let the plugin decide. Please send a
 
 Strobe flashes strongly, and Pulse less so. Flashing lights can trigger seizures in people with photosensitive
 epilepsy, so leave Limit flashing on if anyone nearby may be sensitive.
+
+### A light is missing from the list
+
+Turn on **LAN Control** for it in the Govee Home app (open the light, then its settings), then reload the plugin.
+Some Govee models do not support LAN Control at all, and those cannot be used. Govee only reports a model code such
+as H607C, so give each light a **Name** in the advanced settings to tell them apart.
 
 ## Known limits
 

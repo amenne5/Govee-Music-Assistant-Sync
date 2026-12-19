@@ -41,6 +41,9 @@ def test_segments_setting_drives_an_unknown_model_by_segment() -> None:
     assert unknown.segments == 1
     set_by_owner = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H9999"), 12)
     assert set_by_owner.segments == 12
+    named = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H9999"), 0, "Floor lamp")
+    assert named.name == "Floor lamp (H9999)"
+    assert unknown.name == "H9999 (127.0.0.1)"
 
 
 async def test_segmented_target(setup) -> None:

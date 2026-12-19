@@ -9,6 +9,7 @@
   "depends_on": "sendspin",
   "requirements": [],
   "documentation": "https://github.com/amenne5/Govee-Music-Assistant-Sync",
+  "support_url": "https://github.com/amenne5/Govee-Music-Assistant-Sync/issues",
   "multi_instance": true,
   "builtin": false,
   "icon": "lightbulb-group"

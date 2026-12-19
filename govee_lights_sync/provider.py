@@ -74,7 +74,8 @@ class GoveeLightsSyncProvider(PluginProvider):
     def _target(self, client: GoveeLanClient, device: GoveeDevice) -> GoveeLanTarget:
         """Create the target for a light, using the segment count set for it in the settings."""
         settings = conf.read(self._get, (light_id(device),))
-        return GoveeLanTarget(client, device, settings.segments_override(device.device_id, device.ip))
+        ids = (device.device_id, device.ip)
+        return GoveeLanTarget(client, device, settings.segments_override(*ids), settings.name_for(*ids))
 
     def _speakers(self) -> list[tuple[str, str]]:
         """Return the (id, name) of the speakers the lights can follow: not lights or displays."""
