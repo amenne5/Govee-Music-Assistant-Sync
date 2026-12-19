@@ -21,7 +21,7 @@
     },
     "light_segments": {
       "label": "Segments on {light}",
-      "description": "How many separate color zones this light has. Leave at 0 and the plugin uses its own list of known lights, which covers most Govee strips and lamps; a light it does not know is driven as one color. If yours is not listed, enter the number of segments (look it up in the Govee Home app or on the product page), then press Test lights: a white dot should walk from one end to the other, then red, green and blue thirds should show. If the dot does not move, the light does not take segment control, so set this back to 0. If it jumps or stops early, adjust the number. Changing this reloads the plugin."
+      "description": "How many separate color zones this light has, so each zone can show its own color. Leave at 0 for automatic: lights the plugin knows (see the tested devices list on GitHub) use their zones, and a light it does not know shows one color. If your light is not known, enter its number of segments (check the Govee Home app or the product page). Then press Test lights: a white dot should walk from one end to the other, then red, green and blue thirds should show. If the dot never moves, this light does not take segment control, so set this back to 0. If it stops early or skips, adjust the number. Changing this reloads the plugin."
     },
     "colors": {
       "label": "Colors",
