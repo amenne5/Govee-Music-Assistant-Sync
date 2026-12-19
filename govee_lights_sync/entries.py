@@ -26,6 +26,8 @@ from .config import (
     CONF_STYLE,
     CONF_TEST_LIGHTS,
     CONF_UPDATE_RATE,
+    AUTO_SEGMENTS,
+    MAX_SEGMENTS,
     DEFAULT_BRIGHTNESS,
     DEFAULT_COLORS,
     DEFAULT_CUSTOM_COLORS,
@@ -33,9 +35,11 @@ from .config import (
     DEFAULT_LATENCY_MS,
     DEFAULT_UPDATE_RATE,
     LIGHT_EFFECT_PREFIX,
+    LIGHT_SEGMENTS_PREFIX,
     SAME_EFFECT,
     UPDATE_RATES,
     light_effect_key,
+    light_segments_key,
 )
 from .effects import DEFAULT_LAYOUT, DEFAULT_STYLE, LAYOUTS, NAMED_COLORS, STYLES
 from .lan import GoveeDevice
@@ -60,6 +64,9 @@ def light_title(device: GoveeDevice) -> str:
 def _labelled(entry: ConfigEntry, titles: dict[str, str]) -> ConfigEntry:
     if entry.key.startswith(LIGHT_EFFECT_PREFIX):
         text = _STRINGS["light_effect"]
+        text = {**text, "label": text["label"].format(light=titles.get(entry.key, "this light"))}
+    elif entry.key.startswith(LIGHT_SEGMENTS_PREFIX):
+        text = _STRINGS["light_segments"]
         text = {**text, "label": text["label"].format(light=titles.get(entry.key, "this light"))}
     else:
         text = _STRINGS[entry.key]
@@ -96,16 +103,18 @@ def build(
     # a light of its own only makes sense when there is more than one light
     own = used if len(used) > 1 else []
     titles = {light_effect_key(light_id(d)): light_title(d) for d in own}
+    titles |= {light_segments_key(light_id(d)): light_title(d) for d in used}
     custom = get(CONF_COLORS) == "custom"
     return tuple(
         _labelled(replace(entry, hidden=entry.key == CONF_CUSTOM_COLORS and not custom), titles)
-        for entry in _entries(found, own, players)
+        for entry in _entries(found, own, used, players)
     )
 
 
 def _entries(
     lights: list[GoveeDevice],
     own: list[GoveeDevice],
+    used: list[GoveeDevice],
     players: Iterable[tuple[str, str]] = (),
 ) -> tuple[ConfigEntry, ...]:
     effects = [ConfigValueOption(key, title=style.title) for key, style in STYLES.items()]
@@ -193,6 +202,19 @@ def _entries(
             type=ConfigEntryType.BOOLEAN,
             default_value=True,
             **live,
+        ),
+        *(
+            ConfigEntry(
+                key=light_segments_key(light_id(d)),
+                type=ConfigEntryType.INTEGER,
+                default_value=AUTO_SEGMENTS,
+                range=(AUTO_SEGMENTS, MAX_SEGMENTS),
+                required=False,
+                requires_reload=True,
+                advanced=True,
+                category="settings",
+            )
+            for d in used
         ),
         ConfigEntry(
             key=CONF_LAYOUT,

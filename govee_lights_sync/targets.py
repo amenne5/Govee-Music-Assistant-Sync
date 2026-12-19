@@ -7,7 +7,7 @@ import logging
 import time
 from typing import Any, Protocol
 
-from .devices import is_tested, segments_for
+from .devices import MODELS, is_tested, segments_for
 from .lan import GoveeDevice, GoveeLanClient
 from .testpattern import pattern
 
@@ -51,8 +51,8 @@ class LightTarget(Protocol):
 class GoveeLanTarget:
     """A single Govee light that is controlled over the LAN API."""
 
-    def __init__(self, client: GoveeLanClient, device: GoveeDevice) -> None:
-        """Initialize the target (no network I/O until :meth:`start`)."""
+    def __init__(self, client: GoveeLanClient, device: GoveeDevice, segments: int = 0) -> None:
+        """Initialize the target (no network I/O until :meth:`start`); ``segments`` 0 means automatic."""
         self._client = client
         self._device = device
         self._streaming = False
@@ -67,15 +67,21 @@ class GoveeLanTarget:
         self._previous: dict[str, Any] | None = None
         self._frame: list[RGB8] = []
         self._mode_sent = 0.0
-        self.segments = segments_for(device.sku)
+        self.segments = segments_for(device.sku, segments)
         self.client_id = f"govee-{device.device_id.replace(':', '').lower() or device.ip}"
         self.name = f"{device.sku or 'Govee'} ({device.ip})"
         self.product_name = device.sku or "Govee light"
-        if device.sku and not is_tested(device.sku):
+        if self.segments == 1 and device.sku and device.sku not in MODELS:
             LOGGER.info(
-                "%s has not been tested with this plugin; it is driven as one color. "
-                "Please report how it goes.",
+                "%s is not a known model, so it is driven as one color. To light it segment by "
+                "segment, set Segments for this light in the plugin settings.",
                 device.sku,
+            )
+        elif device.sku and not is_tested(device.sku):
+            LOGGER.info(
+                "%s has not been fully tested with this plugin (%d segments). Please report how it goes.",
+                device.sku,
+                self.segments,
             )
 
     @property

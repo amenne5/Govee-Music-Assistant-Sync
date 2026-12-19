@@ -70,6 +70,20 @@ def test_only_h61c5_is_tested() -> None:
     assert devices.segments_for("") == 1
 
 
+def test_new_models_and_segments_setting() -> None:
+    """H6076 and H1AA5 are known; a light's Segments setting beats the table; 0 means automatic."""
+    assert devices.segments_for("H6076") == 14
+    assert devices.segments_for("H1AA5") == 80
+    assert not devices.is_tested("H6076")
+    assert devices.segments_for("H6000", 12) == 12
+    assert devices.segments_for("H61C5", 7) == 7
+    assert devices.segments_for("H61C5", 0) == 15
+    settings = config.read({"segments_100047": 14, "segments_aabb": "bad"}.get, ("10.0.0.47", "AA:BB"))
+    assert settings.segments_override("", "10.0.0.47") == 14
+    assert settings.segments_override("AA:BB", "10.0.0.9") == 0
+    assert not config.is_live("segments_100047")
+
+
 def test_test_pattern_walks_the_strip_then_shows_thirds() -> None:
     """Test pattern walks the strip then shows thirds."""
     frames = testpattern.pattern(15)

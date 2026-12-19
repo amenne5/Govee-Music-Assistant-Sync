@@ -19,6 +19,10 @@
       "label": "Effect on {light}",
       "description": "Give this light its own effect, or keep it the same as Effect. Colors, intensity and brightness are shared."
     },
+    "light_segments": {
+      "label": "Segments on {light}",
+      "description": "How many separate color zones this light has. Leave at 0 and the plugin uses its own list of known lights, which covers most Govee strips and lamps; a light it does not know is driven as one color. If yours is not listed, enter the number of segments (look it up in the Govee Home app or on the product page), then press Test lights: a white dot should walk from one end to the other, then red, green and blue thirds should show. If the dot does not move, the light does not take segment control, so set this back to 0. If it jumps or stops early, adjust the number. Changing this reloads the plugin."
+    },
     "colors": {
       "label": "Colors",
       "description": "Album art follows the cover that is playing. Warm, Cool and Rainbow are ready-made sets. Custom lets you pick your own."

@@ -34,6 +34,15 @@ async def test_single_color_target_streams_and_restores(setup) -> None:
     assert not target.is_streaming
 
 
+def test_segments_setting_drives_an_unknown_model_by_segment() -> None:
+    """A model that is not in the table is driven by segment once its count is set."""
+    client = None  # nothing is sent while a target is only being created
+    unknown = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H9999"))
+    assert unknown.segments == 1
+    set_by_owner = GoveeLanTarget(client, lan.GoveeDevice("127.0.0.1", "AA:BB:CC", "H9999"), 12)
+    assert set_by_owner.segments == 12
+
+
 async def test_segmented_target(setup) -> None:
     """Segmented target."""
     client, device = setup

@@ -24,11 +24,30 @@ MODELS: Final[dict[str, Model]] = {
         True,
         "LAN control and segment streaming (15 segments) verified on real hardware.",
     ),
+    "H6076": Model(
+        "H6076",
+        14,
+        False,
+        "Segments controlled one by one outside Music Assistant (issue 4). Takes 7 or 14; 14 matches the product page.",
+    ),
+    "H1AA5": Model(
+        "H1AA5",
+        80,
+        False,
+        "80 segments as reported in issue 5; not yet confirmed to take segment streaming.",
+    ),
 }
 
 
-def segments_for(sku: str) -> int:
-    """Return how many segments to drive; unknown models are driven as one color."""
+def segments_for(sku: str, override: int = 0) -> int:
+    """
+    Return how many segments to drive.
+
+    ``override`` is the light's own Segments setting; 0 means automatic, which is the table's count,
+    and one color for a model that is not in the table.
+    """
+    if override > 0:
+        return override
     model = MODELS.get(sku)
     return model.segments if model else 1
 
