@@ -68,5 +68,7 @@ sends commands to the light on UDP `4003`. If no lights show up:
 - The light shows up but does not react: the Sendspin player or group must be playing, and the light player
   must be joined to it.
 - The effect is late or early: change **Light latency** in the advanced settings. A late light means raise it.
-- Only one color shows: your model is driven as one color until its segments are confirmed. Please send a
+- Only one color shows: your model is not in the plugin's list, so it is driven as one color. In the plugin settings
+  turn on **Show advanced settings**, enter your light's segment count under **Segments**, and press **Test lights**
+  (see the README). Please send a
   [device report](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/new?template=device_report.yml).

@@ -71,6 +71,11 @@ class GoveeLightsSyncProvider(PluginProvider):
         lights = tuple(light_id(d) for d in driven)
         return conf.read(self._get, lights)
 
+    def _target(self, client: GoveeLanClient, device: GoveeDevice) -> GoveeLanTarget:
+        """Create the target for a light, using the segment count set for it in the settings."""
+        settings = conf.read(self._get, (light_id(device),))
+        return GoveeLanTarget(client, device, settings.segments_override(device.device_id, device.ip))
+
     def _speakers(self) -> list[tuple[str, str]]:
         """Return the (id, name) of the speakers the lights can follow: not lights or displays."""
         skip = tuple(
@@ -145,7 +150,7 @@ class GoveeLightsSyncProvider(PluginProvider):
             )
         else:
             self.logger.info("Govee lights: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in chosen))
-        self._targets = [GoveeLanTarget(client, device) for device in chosen]
+        self._targets = [self._target(client, device) for device in chosen]
         await manager.setup_bridges(self._targets)
         if self._bridge_manager is not manager:
             await manager.stop_all()  # unloaded while the players were being set up
@@ -177,7 +182,7 @@ class GoveeLightsSyncProvider(PluginProvider):
             if not new:
                 continue
             self.logger.info("Govee lights found later: %s", ", ".join(f"{d.sku or '?'} {d.ip}" for d in new))
-            self._targets += [GoveeLanTarget(client, device) for device in new]
+            self._targets += [self._target(client, device) for device in new]
             await manager.setup_bridges(self._targets)
             missing -= {d.device_id for d in new}
             if not missing and self.settings.lights:

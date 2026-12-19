@@ -25,6 +25,9 @@ CONF_UPDATE_RATE: Final = "update_rate"
 CONF_REVERSE: Final = "reverse"
 CONF_TEST_LIGHTS: Final = "test_lights"
 LIGHT_EFFECT_PREFIX: Final = "effect_"  # one per light: "effect_" + light_slug(light)
+LIGHT_SEGMENTS_PREFIX: Final = "segments_"  # one per light: "segments_" + light_slug(light)
+AUTO_SEGMENTS: Final = 0  # a light's Segments setting when the plugin should work it out
+MAX_SEGMENTS: Final = 200
 SAME_EFFECT: Final = ""  # a light's own effect when it follows the main one
 
 # the settings that can change while music plays; anything else reloads the plugin
@@ -83,6 +86,11 @@ def light_effect_key(light: str) -> str:
     return LIGHT_EFFECT_PREFIX + light_slug(light)
 
 
+def light_segments_key(light: str) -> str:
+    """Return the key of the setting that holds one light's segment count."""
+    return LIGHT_SEGMENTS_PREFIX + light_slug(light)
+
+
 def is_live(key: str) -> bool:
     """Return True when a change to this setting can be applied while music plays."""
     return key in LIVE_KEYS or key.startswith(LIGHT_EFFECT_PREFIX)
@@ -98,6 +106,16 @@ class Settings:
     lights: tuple[str, ...]  # device ids or IPs to use; empty means every light that is found
     follow_player: str = ""  # speaker to follow without grouping; empty means use grouping
     light_effects: tuple[tuple[str, str], ...] = ()  # (light slug, effect) where it differs
+    light_segments: tuple[tuple[str, int], ...] = ()  # (light slug, count) where one is set
+
+    def segments_override(self, *ids: str) -> int:
+        """Return the Segments setting of the light known by any of ``ids``; 0 means automatic."""
+        own = dict(self.light_segments)
+        for light in ids:
+            count = own.get(light_slug(light)) if light else None
+            if count:
+                return count
+        return AUTO_SEGMENTS
 
     def effect_for(self, *ids: str) -> EffectSettings:
         """Return the effect settings of the light known by any of ``ids`` (device id, IP)."""
@@ -155,6 +173,11 @@ def read(get: Callable[[str], Any], known_lights: tuple[str, ...] = ()) -> Setti
         value = str(get(light_effect_key(light)) or SAME_EFFECT)
         if value != SAME_EFFECT:
             own.append((light_slug(light), resolve(value)))
+    counts: list[tuple[str, int]] = []
+    for light in known_lights:
+        count = _int(get(light_segments_key(light)), AUTO_SEGMENTS, AUTO_SEGMENTS, MAX_SEGMENTS)
+        if count:
+            counts.append((light_slug(light), count))
     return Settings(
         effect=effect,
         latency_ms=_int(get(CONF_LATENCY_MS), DEFAULT_LATENCY_MS, 0, 3000),
@@ -162,4 +185,5 @@ def read(get: Callable[[str], Any], known_lights: tuple[str, ...] = ()) -> Setti
         lights=_list(get(CONF_LIGHTS)),
         follow_player=str(get(CONF_FOLLOW_PLAYER) or "").strip(),
         light_effects=tuple(own),
+        light_segments=tuple(counts),
     )

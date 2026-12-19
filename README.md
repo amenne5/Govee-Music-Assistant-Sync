@@ -50,16 +50,33 @@ Everyday settings:
 | Brightness | Overall brightness. |
 | Limit flashing | On by default. At most three full flashes a second, and the strip never goes fully dark. |
 
-Advanced settings: Layout (along the strip, all segments together, repeating pattern), Reverse
-direction, Light latency, Update rate, and a **Test lights** button that shows a
-short pattern so you can check the order of the segments.
+Advanced settings (turn on "Show advanced settings"): **Segments** for each light, Layout (along the strip, all
+segments together, repeating pattern), Reverse direction, Light latency, Update rate, and a **Test lights** button that
+shows a short pattern so you can check the order of the segments.
+
+### Segments: lighting a light zone by zone
+
+A light with several zones (a strip, a lamp with segments) can show a different color in each zone. The plugin has a
+list of models it knows. If yours is in [the list](docs/tested-devices.md), nothing to do: it is on by default.
+
+If your model is not listed, it is driven as one color until you tell the plugin how many segments it has:
+
+1. Open the plugin settings and turn on **Show advanced settings**.
+2. Find **Segments on your light** and enter the number of segments (see the Govee Home app or the product page).
+3. Save. The plugin reloads.
+4. Press **Test lights**. A white dot should walk from one end to the other, then red, green and blue thirds show.
+   If the dot never moves, your light does not take segment control: set Segments back to 0. If it stops early or
+   skips, change the number.
+
+Leave it at **0** to let the plugin decide. Please send a
+[device report](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/new?template=device_report.yml) with what worked.
 
 Strobe flashes strongly, and Pulse less so. Flashing lights can trigger seizures in people with photosensitive
 epilepsy, so leave Limit flashing on if anyone nearby may be sensitive.
 
 ## Known limits
 
-- One model is tested. Other models are driven as one color until someone confirms their segments.
+- One model is fully tested (H61C5). H6076 and H1AA5 are included but unconfirmed. Any other model is driven as one color until you set its **Segments**.
 - Segment streaming is an unofficial Govee mode, not part of the documented LAN API.
 - Port 4002 is fixed by Govee. When another program on the same host holds it (such as Home Assistant's Govee
   integration), the plugin reads the replies off the network interface, which needs the raw-network permission.

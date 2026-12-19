@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Added
+- A **Segments** setting for each light (advanced): owners of models the plugin does not know can enter their segment count and light the strip zone by zone. 0 keeps the automatic behavior.
+- H6076 (14 segments) and H1AA5 (80 segments) are known, so they are lit by segment by default. Both are still unconfirmed.
+
 ### Changed
 - Install guide leads with the Marketplace now that the plugin is in the community catalog; installing by hand is kept short, for testing branches.
 

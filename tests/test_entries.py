@@ -24,7 +24,20 @@ def test_first_screen_is_short() -> None:
     basic = [e.key for e in entries if not e.advanced and not e.hidden and e.key != "photosensitivity"]
     assert basic == ["lights", "follow_player", "style", "colors", "intensity", "brightness", "limit_flashing"]
     advanced = [e.key for e in entries if e.advanced]
-    assert advanced == ["layout", "reverse", "latency_ms", "update_rate", "test_lights"]
+    assert advanced == ["segments_aabbccddeeff0011", "layout", "reverse", "latency_ms", "update_rate", "test_lights"]
+
+
+def test_each_light_gets_a_segments_setting() -> None:
+    """Every light in use has its own Segments setting, automatic (0) by default."""
+    entries = build([STRIP, LAMP])
+    labels = {e.key: e.label for e in entries}
+    assert labels["segments_100047"] == "Segments on H6008 (10.0.0.47)"
+    entry = next(e for e in entries if e.key == "segments_100047")
+    assert entry.default_value == 0
+    assert entry.advanced
+    assert entry.requires_reload
+    chosen = {"lights": ["10.0.0.47"]}.get
+    assert [k for k in keys(build([STRIP, LAMP], chosen)) if k.startswith("segments_")] == ["segments_100047"]
 
 
 def test_every_entry_has_a_label() -> None:
