@@ -7,7 +7,7 @@ import logging
 import time
 from typing import Any, Protocol
 
-from .devices import MODELS, is_tested, segments_for
+from .devices import MODELS, is_tested, mode_refresh_for, segments_for
 from .lan import GoveeDevice, GoveeLanClient
 from .testpattern import pattern
 
@@ -16,7 +16,9 @@ LOGGER = logging.getLogger(__name__)
 RGB8 = tuple[int, int, int]
 
 # The light drops out of segment streaming when left alone, so the mode is re-sent now and then.
-_SEGMENT_MODE_REFRESH_S = 10.0
+# Models that blink on that message (see ``Model.mode_refresh_s``) get it only after frames stopped
+# for this long.
+_IDLE_RESEND_S = 3.0
 _SETTLE_S = 0.25
 # Any RGB color; sent to leave color temperature (white) mode, where segment frames do nothing.
 _RGB_PRIME: RGB8 = (0, 0, 24)
@@ -67,6 +69,8 @@ class GoveeLanTarget:
         self._previous: dict[str, Any] | None = None
         self._frame: list[RGB8] = []
         self._mode_sent = 0.0
+        self._last_frame = 0.0
+        self._mode_refresh_s = mode_refresh_for(device.sku)
         self.segments = segments_for(device.sku, segments)
         self.client_id = f"govee-{device.device_id.replace(':', '').lower() or device.ip}"
         self.name = f"{name} ({device.sku})" if name and device.sku else name or f"{device.sku or 'Govee'} ({device.ip})"
@@ -190,10 +194,16 @@ class GoveeLanTarget:
         if self.segments == 1:
             self._client.set_color(self._device.ip, *(frame[0] if frame else (0, 0, 0)))
             return
-        if time.monotonic() - self._mode_sent > _SEGMENT_MODE_REFRESH_S:
+        now = time.monotonic()
+        if self._mode_refresh_s > 0:
+            due = now - self._mode_sent > self._mode_refresh_s
+        else:
+            due = now - self._last_frame > _IDLE_RESEND_S
+        if due:
             self._enter_segment_mode()
+        self._last_frame = now
         self._client.set_segments(self._device.ip, frame)
 
     def _enter_segment_mode(self) -> None:
         self._client.set_segment_mode(self._device.ip, True)
-        self._mode_sent = time.monotonic()
+        self._mode_sent = self._last_frame = time.monotonic()

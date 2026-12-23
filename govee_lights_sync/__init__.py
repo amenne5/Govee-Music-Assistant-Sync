@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
     from music_assistant.models import ProviderInstanceType
 
-__version__ = "0.1.4"  # keep equal to pyproject.toml; a test checks it
+__version__ = "0.1.5"  # keep equal to pyproject.toml; a test checks it
 
 SUPPORTED_FEATURES: set[ProviderFeature] = set()
 
