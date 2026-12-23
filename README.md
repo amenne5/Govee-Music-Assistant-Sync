@@ -4,7 +4,7 @@ A Music Assistant plugin that makes your [Govee](https://www.govee.com/) lights 
 inspired by the [Hue Lights Sync](https://www.music-assistant.io/plugins/hue-entertainment/) plugin which does the
 same for Hue. It talks to the lights over the Govee **LAN API**, so nothing goes through the cloud.
 
-**Status: experimental.** Tested on one model, the H61C5. See [tested devices](docs/tested-devices.md).
+**Status: experimental.** Confirmed on real lights so far: the H61C5 and H6022. See [tested devices](docs/tested-devices.md).
 
 **Requires Music Assistant 2.10 or newer** (tested on 2.10 and 2.11). Older versions lack the Sendspin features the
 plugin builds on, and it will not load there.
@@ -82,7 +82,7 @@ as H607C, so give each light a **Name** in the advanced settings to tell them ap
 
 ## Known limits
 
-- One model is fully tested (H61C5). H6076 and H1AA5 are included but unconfirmed. Any other model is driven as one color until you set its **Segments**.
+- Confirmed so far: H61C5 and H6022. H6076 and H1AA5 are included but unconfirmed. Any other model is driven as one color until you set its **Segments**.
 - Segment streaming is an unofficial Govee mode, not part of the documented LAN API.
 - Port 4002 is fixed by Govee. When another program on the same host holds it (such as Home Assistant's Govee
   integration), the plugin reads the replies off the network interface, which needs the raw-network permission.

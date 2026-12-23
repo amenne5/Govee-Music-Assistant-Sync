@@ -61,9 +61,11 @@ def test_safe_styles_come_first_and_flashing_ones_are_labelled() -> None:
     assert [s.flashing for s in STYLES.values()].count(True) == 1
 
 
-def test_only_h61c5_is_tested() -> None:
-    """Only h61c5 is tested."""
+def test_tested_models() -> None:
+    """H61C5 and H6022 are confirmed on real lights; everything else is not."""
     assert devices.is_tested("H61C5")
+    assert devices.is_tested("H6022")
+    assert devices.segments_for("H6022") == 15
     assert devices.segments_for("H61C5") == 15
     assert not devices.is_tested("H6000")
     assert devices.segments_for("H6000") == 1

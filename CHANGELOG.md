@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-23
+
+### Added
+- H6022 (15 segments) is confirmed working by a user report, and is listed as tested.
+
+### Changed
+- The README no longer says the plugin is tested on one model only.
+
 ## [0.1.3] - 2026-12-19
 
 ### Added

@@ -24,6 +24,12 @@ MODELS: Final[dict[str, Model]] = {
         True,
         "LAN control and segment streaming (15 segments) verified on real hardware.",
     ),
+    "H6022": Model(
+        "H6022",
+        15,
+        True,
+        "15 segments in the right order, confirmed by a user on plugin 0.1.3 (issue 8).",
+    ),
     "H6076": Model(
         "H6076",
         14,
