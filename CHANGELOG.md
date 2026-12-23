@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/). Releases are git
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-23
+
+### Added
+- H60B0 (Uplighter floor lamp, 9 segments: 8 around the ring, 1 for the ripple light on top) is known and listed as tested. The bottom light is not part of segment streaming.
+
+### Fixed
+- The H60B0 blinked for an instant now and then because "segment mode on" was re-sent every 10 seconds while frames flowed. A model can now ask for it to be sent only after frames stopped for a moment; the H60B0 does, and every other model keeps the 10-second re-send.
+
 ## [0.1.4] - 2026-12-23
 
 ### Added
