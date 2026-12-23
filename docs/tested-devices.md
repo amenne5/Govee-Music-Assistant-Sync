@@ -7,6 +7,7 @@ color (the documented `colorwc` command) until someone confirms more.
 |---|---|---|---|
 | H61C5 | 15 | Tested | LAN control, segment streaming, color and brightness, restoring the previous state. Updates arrive 250 to 385 ms after they are sent. At 20 updates a second the light follows; slower rates are offered for safety. |
 
+| H6022 | 15 | Tested (reported by a user, plugin 0.1.3, Music Assistant 2.11.1) | Per-segment color works, in the right order. Light latency 200 ms matched the music. Reported in [issue 8](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/8). |
 | H6076 | 14 | Not yet tested in the plugin | One reporter controlled the segments one by one outside Music Assistant. The lamp takes 7 or 14; 14 matches the product page. |
 | H1AA5 | 80 | Not yet tested in the plugin | 80 segments as reported; not yet confirmed to take segment streaming. |
 
