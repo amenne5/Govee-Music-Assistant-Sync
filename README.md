@@ -80,6 +80,17 @@ Turn on **LAN Control** for it in the Govee Home app (open the light, then its s
 Some Govee models do not support LAN Control at all, and those cannot be used. Govee only reports a model code such
 as H607C, so give each light a **Name** in the advanced settings to tell them apart.
 
+## Reported devices
+
+Models people have reported in [the issues](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues), and what came of each.
+The models confirmed working are in [tested devices](docs/tested-devices.md).
+
+| Model | Issue | What was reported | Status |
+|---|---|---|---|
+| H6022 | [#8](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/8) | Works: 15 segments in the right order, latency 200 ms (plugin 0.1.3). | Confirmed, listed as tested. |
+| H6076 | [#4](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/4) | Whole lamp changed as one color. The reporter drove the segments one by one outside Music Assistant, and found the lamp takes 7 or 14 segments. | Addressed in 0.1.2 (known as 14 segments, plus the Segments setting). The reporter has not confirmed it. |
+| H1AA5 | [#5](https://github.com/amenne5/Govee-Music-Assistant-Sync/issues/5) | Whole light changed as one color; reported 80 segments. | Addressed in 0.1.2 (known as 80 segments, plus the Segments setting). The reporter has not confirmed it. |
+
 ## Known limits
 
 - Confirmed so far: H61C5 and H6022. H6076 and H1AA5 are included but unconfirmed. Any other model is driven as one color until you set its **Segments**.
